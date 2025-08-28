@@ -1,50 +1,115 @@
-# Welcome to your Expo app 👋
+# ChoresQuest 🏠⚔️
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A gamified household chore management app built with React Native, Expo, and Supabase. Turn boring chores into an epic family adventure!
 
-## Get started
+## Features ✨
 
-1. Install dependencies
+- **Family-Friendly**: Parents and kids each have their own profiles
+- **RPG Progression**: Earn XP, level up, unlock cosmetics
+- **Smart Chore Distribution**: Automatic fair distribution based on chore weights
+- **Household-Based Subscriptions**: One premium subscription covers the whole family
+- **Photo Verification**: Kids can submit photos of completed chores
+- **Parent Approval System**: Parents approve chores and award XP
+- **Reward System**: Parents can set up custom rewards that kids can redeem with points
 
-   ```bash
-   npm install
-   ```
+## Tech Stack 🛠️
 
-2. Start the app
+- **Frontend**: React Native with Expo
+- **Backend**: Supabase (Database, Auth, Real-time, Storage)
+- **State Management**: Zustand + React Query
+- **Payments**: RevenueCat (iOS & Android in-app purchases)
+- **Storage**: MMKV for fast local storage
 
-   ```bash
-   npx expo start
-   ```
+## Quick Start 🚀
 
-In the output, you'll find options to open the app in a
+### 1. Prerequisites
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- Node.js 18+ 
+- Expo CLI (`npm install -g @expo/cli`)
+- iOS Simulator (Mac) or Android Studio
+- Supabase account
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### 2. Install Dependencies
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### 3. Set Up Supabase
 
-## Learn more
+1. Create a new Supabase project at [supabase.com](https://supabase.com)
+2. Run the SQL schema from `supabase-schema.sql` in your Supabase SQL editor
+3. Get your project URL and anon key from Settings > API
+4. Copy `.env.example` to `.env` and fill in your Supabase credentials:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 4. Run the App
 
-## Join the community
+```bash
+# Start the development server
+npx expo start
 
-Join our community of developers creating universal apps.
+# Run on iOS simulator
+npx expo start --ios
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+# Run on Android emulator
+npx expo start --android
+```
+
+## Project Structure 📁
+
+```
+├── app/                    # Expo Router app directory
+│   ├── (tabs)/            # Tab navigation
+│   └── auth/              # Authentication screens
+├── lib/                   # Core utilities
+│   ├── supabase.ts        # Supabase client & types
+│   ├── store.ts           # Zustand state management
+│   └── queries.ts         # React Query hooks
+├── components/            # Reusable UI components
+└── assets/               # Images, fonts, etc.
+```
+
+## Database Schema Overview 📊
+
+- **profiles**: User profiles (parents and kids)
+- **households**: Family groups with premium status
+- **household_members**: Links profiles to households with roles
+- **chores**: Chore definitions with weight and cadence
+- **chore_assignments**: Daily/weekly chore assignments
+- **chore_completions**: Submitted chores with photos/notes
+- **xp_ledger**: XP transaction history
+- **cosmetics & unlocks**: RPG progression rewards
+- **rewards & redemptions**: Parent-configured rewards system
+
+## Next Steps 🎯
+
+1. **Set up Supabase** - Run the schema and configure your environment
+2. **Test Authentication** - Sign up and create profiles
+3. **Create a Household** - Set up your first family group
+4. **Add Some Chores** - Define chores with weights and schedules
+5. **Set up RevenueCat** - Configure in-app purchases for premium features
+6. **Deploy** - Use EAS Build for iOS/Android app stores
+
+## Business Model 💰
+
+- **Free**: Anyone can create an account and join households
+- **Premium**: $X/month per household unlocks:
+  - Unlimited chores and family members
+  - Advanced chore distribution algorithms
+  - Premium cosmetics and themes
+  - Push notifications and reminders
+  - Photo storage for chore verification
+  - Custom reward creation
+
+## Contributing 🤝
+
+This is a personal project, but feedback and suggestions are welcome! Feel free to open issues or submit pull requests.
+
+## License 📄
+
+MIT License - see LICENSE file for details.

@@ -1,110 +1,187 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { Collapsible } from '@/components/Collapsible';
-import { ExternalLink } from '@/components/ExternalLink';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
+import { ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import { useAuthStore, useUserStore } from '../../lib/store';
+import { useUserHouseholds } from '../../lib/queries';
 
-export default function TabTwoScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Explore</ThemedText>
+export default function ExploreScreen() {
+  const { isAuthenticated, userId } = useAuthStore();
+  const { activeMember, householdMembers } = useUserStore();
+  const { data: userHouseholds } = useUserHouseholds();
+
+  if (!isAuthenticated) {
+    return (
+      <ThemedView style={styles.container}>
+        <ThemedText type="title" style={styles.title}>
+          Chores Quest Explorer
+        </ThemedText>
+        <ThemedText style={styles.subtitle}>
+          Sign in to explore your households and chores!
+        </ThemedText>
       </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.container}>
+      <ThemedView style={styles.content}>
+        <ThemedText type="title" style={styles.title}>
+          Explore Your Quest
         </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image source={require('@/assets/images/react-logo.png')} style={{ alignSelf: 'center' }} />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Custom fonts">
-        <ThemedText>
-          Open <ThemedText type="defaultSemiBold">app/_layout.tsx</ThemedText> to see how to load{' '}
-          <ThemedText style={{ fontFamily: 'SpaceMono' }}>
-            custom fonts such as this one.
+
+        {/* Current Status */}
+        <ThemedView style={styles.section}>
+          <ThemedText type="subtitle" style={styles.sectionTitle}>
+            Your Status
           </ThemedText>
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/versions/latest/sdk/font">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful <ThemedText type="defaultSemiBold">react-native-reanimated</ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
+          
+          {activeMember ? (
+            <ThemedView style={styles.statusCard}>
+              <ThemedText type="defaultSemiBold">
+                Active Character: {activeMember.display_name}
+              </ThemedText>
+              <ThemedText style={styles.statusDetail}>
+                Role: {activeMember.role}
+              </ThemedText>
+              <ThemedText style={styles.statusDetail}>
+                Household ID: {activeMember.household_id}
+              </ThemedText>
+            </ThemedView>
+          ) : (
+            <ThemedText>No active character selected</ThemedText>
+          )}
+        </ThemedView>
+
+        {/* Household Summary */}
+        <ThemedView style={styles.section}>
+          <ThemedText type="subtitle" style={styles.sectionTitle}>
+            Your Households
+          </ThemedText>
+          
+          {userHouseholds && userHouseholds.length > 0 ? (
+            userHouseholds.map((member) => (
+              <ThemedView key={member.id} style={styles.householdCard}>
+                <ThemedText type="defaultSemiBold">
+                  {member.households?.name || 'Unknown Household'}
+                </ThemedText>
+                <ThemedText style={styles.householdDetail}>
+                  Playing as: {member.display_name}
+                </ThemedText>
+                <ThemedText style={styles.householdDetail}>
+                  Role: {member.role}
+                </ThemedText>
+                <ThemedText style={styles.inviteCode}>
+                  Invite Code: {member.households?.invite_code}
+                </ThemedText>
+              </ThemedView>
+            ))
+          ) : (
+            <ThemedText>No households found</ThemedText>
+          )}
+        </ThemedView>
+
+        {/* Coming Soon Features */}
+        <ThemedView style={styles.section}>
+          <ThemedText type="subtitle" style={styles.sectionTitle}>
+            Coming Soon
+          </ThemedText>
+          
+          <ThemedView style={styles.featureCard}>
+            <ThemedText type="defaultSemiBold">🎯 Chore Management</ThemedText>
+            <ThemedText style={styles.featureDesc}>
+              Create, assign, and track chores for your household
             </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+          </ThemedView>
+
+          <ThemedView style={styles.featureCard}>
+            <ThemedText type="defaultSemiBold">⭐ XP & Progression</ThemedText>
+            <ThemedText style={styles.featureDesc}>
+              Earn XP for completing chores and unlock rewards
+            </ThemedText>
+          </ThemedView>
+
+          <ThemedView style={styles.featureCard}>
+            <ThemedText type="defaultSemiBold">📸 Photo Verification</ThemedText>
+            <ThemedText style={styles.featureDesc}>
+              Take photos to prove chore completion
+            </ThemedText>
+          </ThemedView>
+
+          <ThemedView style={styles.featureCard}>
+            <ThemedText type="defaultSemiBold">🏆 Rewards System</ThemedText>
+            <ThemedText style={styles.featureDesc}>
+              Redeem XP for real-world rewards set by parents
+            </ThemedText>
+          </ThemedView>
+        </ThemedView>
+      </ThemedView>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  container: {
+    flex: 1,
   },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
+  content: {
+    padding: 20,
+  },
+  title: {
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  subtitle: {
+    textAlign: 'center',
+    marginBottom: 20,
+    opacity: 0.7,
+  },
+  section: {
+    marginBottom: 30,
+    padding: 15,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  sectionTitle: {
+    marginBottom: 15,
+  },
+  statusCard: {
+    padding: 15,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 122, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 122, 255, 0.3)',
+  },
+  statusDetail: {
+    fontSize: 14,
+    opacity: 0.8,
+    marginTop: 2,
+  },
+  householdCard: {
+    padding: 15,
+    marginBottom: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  householdDetail: {
+    fontSize: 12,
+    opacity: 0.8,
+    marginTop: 2,
+  },
+  inviteCode: {
+    fontSize: 11,
+    opacity: 0.6,
+    marginTop: 5,
+    fontFamily: 'monospace',
+  },
+  featureCard: {
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  featureDesc: {
+    fontSize: 12,
+    opacity: 0.7,
+    marginTop: 3,
   },
 });

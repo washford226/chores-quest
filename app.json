@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "chores-quest",
+    "name": "ChoresQuest",
     "slug": "chores-quest",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,15 +8,28 @@
     "scheme": "choresquest",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "privacy": "public",
+    "platforms": ["ios", "android"],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yourname.choresquest",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app uses the camera to capture photos of completed chores.",
+        "NSPhotoLibraryUsageDescription": "This app accesses your photo library to attach photos to completed chores."
+      }
     },
     "android": {
+      "package": "com.yourname.choresquest",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -25,6 +38,21 @@
     },
     "plugins": [
       "expo-router",
+      "expo-dev-client",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#ffffff",
+          "sounds": ["./assets/notification.wav"]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you attach images to completed chores."
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -37,6 +65,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "your-eas-project-id"
+      }
     }
   }
 }
