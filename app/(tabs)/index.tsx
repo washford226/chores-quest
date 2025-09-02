@@ -2,284 +2,887 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useCreateHousehold, useJoinHousehold, useUserHouseholds } from '../../lib/queries';
-import { useAuthStore, useUserStore } from '../../lib/store';
+import { Alert, Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useCurrentHousehold, useCurrentProfile } from '../../store/appState';
 
-export default function HomeScreen() {
-  const { isAuthenticated, userId } = useAuthStore();
-  const { activeMember } = useUserStore();
-  const [householdName, setHouseholdName] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-
-  const { data: householdMembers, isLoading: householdsLoading } = useUserHouseholds();
-  const createHouseholdMutation = useCreateHousehold();
-  const joinHouseholdMutation = useJoinHousehold();
+export default function TodaysQuestsScreen() {
+  const currentProfile = useCurrentProfile();
+  const currentHousehold = useCurrentHousehold();
+  const [completedChores, setCompletedChores] = useState<Set<string>>(new Set());
+  const [animatedValue] = useState(new Animated.Value(1));
 
   // Redirect to auth if not authenticated  
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.replace('/auth/login' as any);
+    if (!currentProfile) {
+      router.replace('/auth/profile-selector' as any);
     }
-  }, [isAuthenticated]);
+  }, [currentProfile]);
 
-  const handleCreateHousehold = () => {
-    if (!householdName.trim() || !displayName.trim()) {
-      Alert.alert('Error', 'Please enter both household name and your display name');
-      return;
-    }
-
-    createHouseholdMutation.mutate(
-      { 
-        name: householdName.trim(),
-        displayName: displayName.trim()
+  // Mock chores data - will come from database later
+  const mockChores = {
+    // Personal chores assigned to current user for today
+    personal: [
+      {
+        id: '1',
+        name: 'Make your bed',
+        description: 'Straighten sheets and arrange pillows nicely',
+        points: 10,
+        type: 'personal',
+        due_date: 'today',
+        completed: false,
       },
       {
-        onSuccess: () => {
-          setHouseholdName('');
-          setDisplayName('');
-          Alert.alert('Success', 'Household created successfully!');
-        },
-        onError: (error) => {
-          console.error('Create household error:', error);
-          Alert.alert('Error', 'Failed to create household');
-        }
-      }
-    );
-  };
-
-  const handleJoinHousehold = () => {
-    if (!inviteCode.trim() || !displayName.trim()) {
-      Alert.alert('Error', 'Please enter both invite code and your display name');
-      return;
-    }
-
-    joinHouseholdMutation.mutate(
+        id: '2',
+        name: 'Clean your room',
+        description: 'Put toys away and organize desk',
+        points: 25,
+        type: 'personal',
+        due_date: 'today',
+        completed: false,
+      },
+    ],
+    
+    // Group chores - multiple people assigned
+    group: [
       {
-        inviteCode: inviteCode.trim(),
-        displayName: displayName.trim()
+        id: '3',
+        name: 'Family dinner cleanup',
+        description: 'Clear table, load dishwasher, wipe counters',
+        points: 30,
+        type: 'group',
+        due_date: 'today',
+        completed: false,
+        assigned_to: ['Alex', 'Sarah', 'Mom'],
+        completed_by: ['Mom'], // Mom already did her part
+        my_part_completed: false,
       },
       {
-        onSuccess: () => {
-          setInviteCode('');
-          Alert.alert('Success', 'Joined household successfully!');
-        },
-        onError: (error) => {
-          console.error('Join household error:', error);
-          Alert.alert('Error', 'Failed to join household. Check your invite code.');
-        }
-      }
-    );
+        id: '4',
+        name: 'Weekend yard work',
+        description: 'Rake leaves and water plants together',
+        points: 50,
+        type: 'group',
+        due_date: 'today',
+        completed: false,
+        assigned_to: ['Alex', 'Dad'],
+        completed_by: [],
+        my_part_completed: false,
+      },
+    ],
+    
+    // Weekly chores - must be done this week
+    weekly: [
+      {
+        id: '5',
+        name: 'Take out recycling',
+        description: 'Sort and take recycling to curb before pickup day',
+        points: 15,
+        type: 'weekly',
+        due_date: 'this week',
+        completed: false,
+      },
+      {
+        id: '6',
+        name: 'Vacuum living room',
+        description: 'Vacuum all carpeted areas in living room',
+        points: 35,
+        type: 'weekly',
+        due_date: 'this week',
+        completed: true,
+        completed_by: 'You',
+      },
+      {
+        id: '7',
+        name: 'Family game night setup',
+        description: 'Set up games and snacks for family game night',
+        points: 40,
+        type: 'weekly-group',
+        due_date: 'this week',
+        completed: false,
+        assigned_to: ['Alex', 'Sarah'],
+        completed_by: [],
+        my_part_completed: false,
+      },
+    ],
   };
 
-  if (!isAuthenticated) {
+  const playCompletionAnimation = () => {
+    Animated.sequence([
+      Animated.timing(animatedValue, {
+        toValue: 1.2,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(animatedValue, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleCompleteChore = (choreId: string, choreData: any) => {
+    Alert.alert('Success!', `Chore completed! You earned ${choreData.points || 0} points!`, [
+      {
+        text: 'Awesome!',
+        onPress: () => {
+          setCompletedChores(prev => new Set(prev).add(choreId));
+          playCompletionAnimation();
+        }
+      }
+    ]);
+  };
+
+  const getDifficultyColor = (difficulty: string) => {
+    switch (difficulty) {
+      case 'easy': return '#34C759';
+      case 'medium': return '#FF9500';
+      case 'hard': return '#FF3B30';
+      default: return '#34C759';
+    }
+  };
+
+  const getDifficultyEmoji = (difficulty: string) => {
+    switch (difficulty) {
+      case 'easy': return '⭐';
+      case 'medium': return '⭐⭐';
+      case 'hard': return '⭐⭐⭐';
+      default: return '⭐';
+    }
+  };
+
+  // If no household selected, show message to join one
+  if (!currentProfile) {
     return (
       <ThemedView style={styles.container}>
-        <ThemedText type="title" style={styles.title}>
-          Welcome to Chores Quest!
-        </ThemedText>
-        <ThemedText style={styles.subtitle}>
-          Please sign in to start managing your household chores.
-        </ThemedText>
+        <View style={styles.emptyState}>
+          <ThemedText style={styles.emptyTitle}>🏰 Join Your Guild!</ThemedText>
+          <ThemedText style={styles.emptyText}>
+            You need to join or create a household to start your quest adventures!
+          </ThemedText>
+          <TouchableOpacity 
+            style={styles.setupButton}
+            onPress={() => router.push('/household-setup' as any)}
+          >
+            <ThemedText style={styles.setupButtonText}>Set Up Household</ThemedText>
+          </TouchableOpacity>
+        </View>
       </ThemedView>
     );
   }
 
+  // Calculate progress and completed chores
+  const allChores = [...mockChores.personal, ...mockChores.group, ...mockChores.weekly];
+  const todaysChores = allChores.filter(chore => chore.due_date === 'today');
+  const myPersonalChores = mockChores.personal.filter(chore => !completedChores.has(chore.id));
+  const myGroupChores = mockChores.group.filter(chore => chore.due_date === 'today' && !chore.my_part_completed);
+  const myWeeklyChores = mockChores.weekly.filter(chore => !chore.completed && !completedChores.has(chore.id));
+  
+  const completedTodayChores = todaysChores.filter(chore => 
+    chore.completed || 
+    completedChores.has(chore.id) || 
+    (chore.type === 'group' && (chore as any).my_part_completed)
+  );
+  
+  const totalPointsToday = completedTodayChores.reduce((sum: number, chore: any) => {
+    if (chore.type === 'group' && chore.my_part_completed) {
+      return sum + Math.floor(chore.points / chore.assigned_to.length); // Split points for group chores
+    }
+    return sum + chore.points;
+  }, 0);
+
+  // Get current date info
+  const today = new Date();
+  const todayString = today.toLocaleDateString('en-US', { 
+    weekday: 'long', 
+    month: 'long', 
+    day: 'numeric' 
+  });
+  
+  const currentWeekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const currentDayIndex = (today.getDay() + 6) % 7; // Convert Sunday=0 to Monday=0
+
   return (
-    <ScrollView style={styles.container}>
-      <ThemedView style={styles.content}>
-        <ThemedText type="title" style={styles.title}>
-          Chores Quest
-        </ThemedText>
-        
-        <ThemedText style={styles.welcome}>
-          Welcome back! {activeMember ? `Playing as: ${activeMember.display_name}` : 'Select a household to start'}
-        </ThemedText>
-
-        {/* User's Households */}
-        <ThemedView style={styles.section}>
-          <ThemedText type="subtitle" style={styles.sectionTitle}>
-            Your Households
+    <ThemedView style={styles.container}>
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        {/* Header with Today's Date */}
+        <View style={styles.header}>
+          <ThemedText style={styles.dateHeader}>Today - {todayString}</ThemedText>
+          <ThemedText style={styles.greeting}>
+            Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}!
           </ThemedText>
-          
-          {householdsLoading ? (
-            <ThemedText>Loading households...</ThemedText>
-          ) : householdMembers && householdMembers.length > 0 ? (
-            householdMembers.map((member) => (
-              <ThemedView key={member.id} style={styles.householdCard}>
-                <ThemedText type="defaultSemiBold">
-                  {member.households?.name || 'Unknown Household'}
-                </ThemedText>
-                <ThemedText style={styles.memberInfo}>
-                  Playing as: {member.display_name} ({member.role})
-                </ThemedText>
-                <ThemedText style={styles.inviteCode}>
-                  Invite Code: {member.households?.invite_code || 'N/A'}
-                </ThemedText>
-              </ThemedView>
-            ))
+          <ThemedText style={styles.playerName}>{currentProfile.display_name}</ThemedText>
+        </View>
+
+        {/* Daily Progress Card */}
+        <Animated.View style={[styles.progressCard, { transform: [{ scale: animatedValue }] }]}>
+          <View style={styles.progressHeader}>
+            <View>
+              <ThemedText style={styles.progressTitle}>Today's Progress</ThemedText>
+              <ThemedText style={styles.progressSubtitle}>
+                {completedTodayChores.length} of {todaysChores.length} chores completed
+              </ThemedText>
+            </View>
+            <View style={styles.pointsBadge}>
+              <ThemedText style={styles.pointsText}>{totalPointsToday} Points</ThemedText>
+            </View>
+          </View>
+          <View style={styles.progressBarContainer}>
+            <View style={styles.progressBar}>
+              <View 
+                style={[
+                  styles.progressFill, 
+                  { width: todaysChores.length > 0 ? `${Math.round((completedTodayChores.length / todaysChores.length) * 100)}%` : '0%' }
+                ]} 
+              />
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* Section A: Personal Chores (Today) */}
+        <View style={styles.section}>
+          <ThemedText style={styles.sectionTitle}>Your Personal Chores</ThemedText>
+          <ThemedText style={styles.sectionSubtitle}>Just for you - Today</ThemedText>
+          {myPersonalChores.length === 0 ? (
+            <View style={styles.emptyChores}>
+              <ThemedText style={styles.emptyChoresText}>
+                All your personal chores are done! Great job!
+              </ThemedText>
+            </View>
           ) : (
-            <ThemedText>No households yet. Create or join one below!</ThemedText>
+            myPersonalChores.map((chore) => (
+              <ChoreCard 
+                key={chore.id} 
+                chore={chore} 
+                onComplete={handleCompleteChore}
+                completedChores={completedChores}
+              />
+            ))
           )}
-        </ThemedView>
+        </View>
 
-        {/* Create Household */}
-        <ThemedView style={styles.section}>
-          <ThemedText type="subtitle" style={styles.sectionTitle}>
-            Create New Household
-          </ThemedText>
-          
-          <View style={styles.inputContainer}>
-            <ThemedText>Household Name:</ThemedText>
-            <View style={styles.input}>
-              <ThemedText>{householdName || 'Tap to set name...'}</ThemedText>
-            </View>
+        {/* Section B: Group Chores (Today) */}
+        {myGroupChores.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionTitle}>Group Chores</ThemedText>
+            <ThemedText style={styles.sectionSubtitle}>Team effort - Today</ThemedText>
+            {myGroupChores.map((chore) => (
+              <GroupChoreCard 
+                key={chore.id} 
+                chore={chore} 
+                onComplete={handleCompleteChore}
+                completedChores={completedChores}
+              />
+            ))}
           </View>
+        )}
 
-          <View style={styles.inputContainer}>
-            <ThemedText>Your Display Name:</ThemedText>
-            <View style={styles.input}>
-              <ThemedText>{displayName || 'Tap to set display name...'}</ThemedText>
+        {/* Section C: Weekly Chores */}
+        {myWeeklyChores.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionTitle}>This Week's Chores</ThemedText>
+            <View style={styles.weeklyHeader}>
+              <ThemedText style={styles.sectionSubtitle}>Complete anytime this week</ThemedText>
+              <View style={styles.weekDaysContainer}>
+                {currentWeekDays.map((day, index) => (
+                  <View 
+                    key={day} 
+                    style={[
+                      styles.weekDay, 
+                      index === currentDayIndex && styles.currentWeekDay
+                    ]}
+                  >
+                    <ThemedText 
+                      style={[
+                        styles.weekDayText,
+                        index === currentDayIndex && styles.currentWeekDayText
+                      ]}
+                    >
+                      {day}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
             </View>
+            {myWeeklyChores.map((chore) => (
+              chore.type === 'weekly-group' ? (
+                <GroupChoreCard 
+                  key={chore.id} 
+                  chore={chore} 
+                  onComplete={handleCompleteChore}
+                  completedChores={completedChores}
+                />
+              ) : (
+                <ChoreCard 
+                  key={chore.id} 
+                  chore={chore} 
+                  onComplete={handleCompleteChore}
+                  completedChores={completedChores}
+                />
+              )
+            ))}
           </View>
-          
-          <TouchableOpacity
-            style={[styles.button, styles.primaryButton]}
-            onPress={handleCreateHousehold}
-            disabled={createHouseholdMutation.isPending}
-          >
-            <ThemedText style={styles.buttonText}>
-              {createHouseholdMutation.isPending ? 'Creating...' : 'Create Household'}
-            </ThemedText>
-          </TouchableOpacity>
-        </ThemedView>
+        )}
 
-        {/* Join Household */}
-        <ThemedView style={styles.section}>
-          <ThemedText type="subtitle" style={styles.sectionTitle}>
-            Join Existing Household
-          </ThemedText>
-          
-          <View style={styles.inputContainer}>
-            <ThemedText>Invite Code:</ThemedText>
-            <View style={styles.input}>
-              <ThemedText>{inviteCode || 'Tap to enter invite code...'}</ThemedText>
-            </View>
+        {/* Completed Today */}
+        {completedTodayChores.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionTitle}>Completed Today</ThemedText>
+            {completedTodayChores.map((chore: any) => (
+              <View key={chore.id} style={styles.completedChoreCard}>
+                <View style={styles.completedChoreInfo}>
+                  <ThemedText style={styles.completedChoreName}>{chore.name}</ThemedText>
+                  <ThemedText style={styles.completedChoreBy}>
+                    {chore.completed_by ? `Completed by ${chore.completed_by}` : 'Completed by you'}
+                  </ThemedText>
+                </View>
+                <View style={styles.completedPoints}>
+                  <ThemedText style={styles.completedPointsText}>+{chore.points || 0} Points</ThemedText>
+                </View>
+              </View>
+            ))}
           </View>
+        )}
 
-          <View style={styles.inputContainer}>
-            <ThemedText>Your Display Name:</ThemedText>
-            <View style={styles.input}>
-              <ThemedText>{displayName || 'Tap to set display name...'}</ThemedText>
-            </View>
-          </View>
-          
-          <TouchableOpacity
-            style={[styles.button, styles.secondaryButton]}
-            onPress={handleJoinHousehold}
-            disabled={joinHouseholdMutation.isPending}
-          >
-            <ThemedText style={styles.buttonText}>
-              {joinHouseholdMutation.isPending ? 'Joining...' : 'Join Household'}
-            </ThemedText>
-          </TouchableOpacity>
-        </ThemedView>
-
-        {/* Instructions */}
-        <ThemedView style={styles.section}>
-          <ThemedText type="subtitle" style={styles.sectionTitle}>
-            How it works:
-          </ThemedText>
-          <ThemedText style={styles.instruction}>
-            • Create a household to become the parent/admin
-          </ThemedText>
-          <ThemedText style={styles.instruction}>
-            • Share the invite code with family members
-          </ThemedText>
-          <ThemedText style={styles.instruction}>
-            • Complete chores to earn XP and unlock rewards!
-          </ThemedText>
-          <ThemedText style={styles.instruction}>
-            • Each completed chore gives you 10 XP
-          </ThemedText>
-        </ThemedView>
-      </ThemedView>
-    </ScrollView>
+        <View style={{ height: 100 }} />
+      </ScrollView>
+    </ThemedView>
   );
 }
+
+// Reusable Chore Card Component
+const ChoreCard = ({ chore, onComplete, completedChores }: any) => {
+  const getTypeLabel = (chore: any) => {
+    if (chore.due_date === 'today') return 'Today';
+    if (chore.due_date === 'this week') return 'This Week';
+    return chore.due_date;
+  };
+
+  return (
+    <View style={styles.choreCard}>
+      <View style={styles.choreHeader}>
+        <View style={styles.choreInfo}>
+          <View style={styles.choreNameRow}>
+            <ThemedText style={styles.choreName}>{chore.name}</ThemedText>
+            {chore.type === 'personal' && <View style={styles.personalBadge}><ThemedText style={styles.personalBadgeText}>Personal</ThemedText></View>}
+            {chore.type === 'weekly' && <View style={styles.weeklyBadge}><ThemedText style={styles.weeklyBadgeText}>Weekly</ThemedText></View>}
+          </View>
+          <ThemedText style={styles.choreDescription}>{chore.description}</ThemedText>
+          <ThemedText style={styles.choreDate}>{getTypeLabel(chore)}</ThemedText>
+        </View>
+        <View style={styles.choreRewards}>
+          <View style={styles.pointsReward}>
+            <ThemedText style={styles.pointsRewardText}>{chore.points || 0} Points</ThemedText>
+          </View>
+        </View>
+      </View>
+
+      <TouchableOpacity 
+        style={styles.completeButton}
+        onPress={() => onComplete(chore.id, chore)}
+      >
+        <ThemedText style={styles.completeButtonText}>Complete</ThemedText>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+// Group Chore Card Component
+const GroupChoreCard = ({ chore, onComplete, completedChores }: any) => {
+  const getTypeLabel = (chore: any) => {
+    if (chore.due_date === 'today') return 'Today';
+    if (chore.due_date === 'this week') return 'This Week';
+    return chore.due_date;
+  };
+
+  return (
+    <View style={styles.choreCard}>
+      <View style={styles.choreHeader}>
+        <View style={styles.choreInfo}>
+          <View style={styles.choreNameRow}>
+            <ThemedText style={styles.choreName}>{chore.name}</ThemedText>
+            <View style={styles.groupBadge}><ThemedText style={styles.groupBadgeText}>Group</ThemedText></View>
+          </View>
+          <ThemedText style={styles.choreDescription}>{chore.description}</ThemedText>
+          <ThemedText style={styles.choreDate}>{getTypeLabel(chore)}</ThemedText>
+        </View>
+        <View style={styles.choreRewards}>
+          <View style={styles.pointsReward}>
+            <ThemedText style={styles.pointsRewardText}>{Math.floor((chore.points || 0) / (chore.assigned_to?.length || 1))} Points</ThemedText>
+          </View>
+        </View>
+      </View>
+
+      {/* Group Status */}
+      <View style={styles.groupStatus}>
+        <ThemedText style={styles.groupStatusTitle}>Team Progress:</ThemedText>
+        <View style={styles.groupMembersContainer}>
+          {chore.assigned_to.map((member: string, index: number) => {
+            const isCompleted = chore.completed_by.includes(member);
+            const isMe = member === 'Alex'; // In real app, check against current user
+            return (
+              <View key={index} style={styles.groupMember}>
+                <View style={[
+                  styles.memberAvatar, 
+                  isCompleted && styles.memberAvatarCompleted,
+                  isMe && styles.memberAvatarMe
+                ]}>
+                  <ThemedText style={[
+                    styles.memberInitial,
+                    isCompleted && styles.memberInitialCompleted
+                  ]}>
+                    {member.charAt(0)}
+                  </ThemedText>
+                </View>
+                <ThemedText style={[
+                  styles.memberName,
+                  isCompleted && styles.memberNameCompleted
+                ]}>
+                  {isMe ? 'You' : member}
+                </ThemedText>
+                {isCompleted && <ThemedText style={styles.checkmark}>Done</ThemedText>}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <TouchableOpacity 
+        style={styles.completeButton}
+        onPress={() => onComplete(chore.id, chore)}
+      >
+        <ThemedText style={styles.completeButtonText}>Complete My Part</ThemedText>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f8f9fa',
   },
-  content: {
+  scrollView: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  header: {
+    paddingTop: 60,
+    paddingBottom: 20,
+  },
+  dateHeader: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 8,
+  },
+  greeting: {
+    fontSize: 16,
+    color: '#7f8c8d',
+    marginBottom: 4,
+  },
+  playerName: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    marginBottom: 4,
+  },
+  headerSubtext: {
+    fontSize: 16,
+    color: '#7f8c8d',
+  },
+  progressCard: {
+    backgroundColor: 'white',
+    borderRadius: 16,
     padding: 20,
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  title: {
-    textAlign: 'center',
-    marginBottom: 10,
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
   },
-  subtitle: {
-    textAlign: 'center',
-    marginBottom: 20,
+  progressTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 4,
   },
-  welcome: {
-    textAlign: 'center',
-    marginBottom: 30,
+  progressSubtitle: {
+    fontSize: 14,
+    color: '#7f8c8d',
+  },
+  pointsBadge: {
+    backgroundColor: '#FF9500',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  pointsText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  progressBarContainer: {
+    marginBottom: 8,
+  },
+  progressBar: {
+    height: 8,
+    backgroundColor: '#e9ecef',
+    borderRadius: 4,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#34C759',
+    borderRadius: 4,
   },
   section: {
-    marginBottom: 30,
-    padding: 15,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    marginBottom: 24,
   },
   sectionTitle: {
-    marginBottom: 15,
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#2c3e50',
+    marginBottom: 8,
   },
-  householdCard: {
-    padding: 10,
-    marginBottom: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  sectionSubtitle: {
+    fontSize: 14,
+    color: '#7f8c8d',
+    marginBottom: 16,
   },
-  inviteCode: {
-    fontSize: 12,
-    opacity: 0.8,
-    marginTop: 5,
+  weeklyHeader: {
+    marginBottom: 16,
   },
-  memberInfo: {
-    fontSize: 12,
-    opacity: 0.8,
-    marginTop: 2,
+  weekDaysContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingHorizontal: 4,
   },
-  inputContainer: {
-    marginBottom: 15,
-  },
-  input: {
-    marginTop: 5,
-    padding: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    minHeight: 40,
+  weekDay: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f8f9fa',
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  button: {
-    padding: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  primaryButton: {
-    backgroundColor: '#007AFF',
-  },
-  secondaryButton: {
+  currentWeekDay: {
     backgroundColor: '#34C759',
   },
-  buttonText: {
-    color: 'white',
-    fontWeight: 'bold',
+  weekDayText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6c757d',
   },
-  instruction: {
-    marginBottom: 5,
+  currentWeekDayText: {
+    color: 'white',
+  },
+  emptyChores: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 32,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  emptyChoresText: {
+    fontSize: 16,
+    color: '#34C759',
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  choreCard: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  choreHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  choreInfo: {
+    flex: 1,
+    paddingRight: 16,
+  },
+  choreNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginBottom: 4,
+    gap: 8,
+  },
+  choreName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#2c3e50',
+  },
+  choreDescription: {
+    fontSize: 14,
+    color: '#7f8c8d',
+    lineHeight: 20,
+    marginBottom: 4,
+  },
+  choreDate: {
+    fontSize: 12,
+    color: '#6c757d',
+    fontWeight: '500',
+  },
+  personalBadge: {
+    backgroundColor: '#e3f2fd',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  personalBadgeText: {
+    fontSize: 10,
+    color: '#1976d2',
+    fontWeight: '600',
+  },
+  groupBadge: {
+    backgroundColor: '#f3e5f5',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  groupBadgeText: {
+    fontSize: 10,
+    color: '#7b1fa2',
+    fontWeight: '600',
+  },
+  weeklyBadge: {
+    backgroundColor: '#fff3e0',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  weeklyBadgeText: {
+    fontSize: 10,
+    color: '#f57c00',
+    fontWeight: '600',
+  },
+  choreRewards: {
+    alignItems: 'flex-end',
+  },
+  pointsReward: {
+    backgroundColor: '#FF9500',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  pointsRewardText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  xpReward: {
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  xpRewardText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  groupStatus: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  groupStatusTitle: {
+    fontSize: 12,
+    color: '#6c757d',
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  groupMembersContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  groupMember: {
+    alignItems: 'center',
+    position: 'relative',
+  },
+  memberAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#dee2e6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  memberAvatarCompleted: {
+    backgroundColor: '#34C759',
+  },
+  memberAvatarMe: {
+    borderWidth: 2,
+    borderColor: '#007AFF',
+  },
+  memberInitial: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6c757d',
+  },
+  memberInitialCompleted: {
+    color: 'white',
+  },
+  memberName: {
+    fontSize: 10,
+    color: '#6c757d',
+    fontWeight: '500',
+  },
+  memberNameCompleted: {
+    color: '#34C759',
+    fontWeight: '600',
+  },
+  checkmark: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    fontSize: 10,
+    color: '#34C759',
+  },
+  choreDetails: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 16,
+    gap: 8,
+  },
+  choreTag: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  choreTagText: {
+    fontSize: 12,
+    color: '#6c757d',
+    fontWeight: '500',
+  },
+  photoTag: {
+    backgroundColor: '#fff3cd',
+    borderWidth: 1,
+    borderColor: '#ffeaa7',
+  },
+  photoTagText: {
+    color: '#856404',
+  },
+  completeButton: {
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  completeButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  completedChoreCard: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    opacity: 0.8,
+  },
+  completedChoreInfo: {
+    flex: 1,
+  },
+  completedChoreName: {
+    fontSize: 16,
+    color: '#6c757d',
+    marginBottom: 4,
+    textDecorationLine: 'line-through',
+  },
+  completedChoreBy: {
+    fontSize: 12,
+    color: '#8e9aaf',
+  },
+  completedPoints: {
+    backgroundColor: '#FF9500',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  completedPointsText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  completedXP: {
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  completedXPText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 40,
+  },
+  emptyTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#7f8c8d',
+    textAlign: 'center',
+    marginBottom: 32,
+    lineHeight: 24,
+  },
+  setupButton: {
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  setupButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

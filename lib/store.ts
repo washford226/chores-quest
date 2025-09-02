@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { HouseholdMember } from './supabase';
+import { Profile } from './supabase'; // Changed from HouseholdMember to Profile
 
 // Auth state
 interface AuthState {
@@ -27,24 +27,24 @@ export const useAuthStore = create<AuthState>()(
 
 // User/Household state
 interface UserState {
-  householdMembers: HouseholdMember[];
-  activeMember?: HouseholdMember;
+  householdProfiles: Profile[]; // Updated name and type
+  activeProfile?: Profile; // Updated type
   currentHouseholdId?: string;
-  setHouseholdMembers: (members: HouseholdMember[]) => void;
-  setActiveMember: (member: HouseholdMember) => void;
+  setHouseholdProfiles: (profiles: Profile[]) => void; // Updated parameter type
+  setActiveProfile: (profile: Profile) => void; // Updated parameter type
   setCurrentHousehold: (householdId: string) => void;
 }
 
 export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
-      householdMembers: [],
-      activeMember: undefined,
+      householdProfiles: [],
+      activeProfile: undefined,
       currentHouseholdId: undefined,
-      setHouseholdMembers: (members: HouseholdMember[]) => 
-        set({ householdMembers: members }),
-      setActiveMember: (member: HouseholdMember) => 
-        set({ activeMember: member, currentHouseholdId: member.household_id }),
+      setHouseholdProfiles: (profiles: Profile[]) => 
+        set({ householdProfiles: profiles }),
+      setActiveProfile: (profile: Profile) => 
+        set({ activeProfile: profile, currentHouseholdId: profile.household_id }),
       setCurrentHousehold: (householdId: string) => 
         set({ currentHouseholdId: householdId }),
     }),
