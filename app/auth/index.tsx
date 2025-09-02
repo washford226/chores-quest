@@ -3,17 +3,17 @@ import { useEffect } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { useAuthStore } from '../../lib/store';
+import { useAppState } from '../../store/appState';
 
 export default function WelcomeScreen() {
-  const { isAuthenticated } = useAuthStore();
+  const { currentProfile } = useAppState();
 
   useEffect(() => {
-    // If already authenticated, redirect to main app
-    if (isAuthenticated) {
+    // If already has a profile, redirect to main app
+    if (currentProfile) {
       router.replace('/(tabs)');
     }
-  }, [isAuthenticated]);
+  }, [currentProfile]);
 
   return (
     <ThemedView style={styles.container}>
@@ -39,19 +39,28 @@ export default function WelcomeScreen() {
         <View style={styles.buttonContainer}>
           <TouchableOpacity
             style={[styles.button, styles.primaryButton]}
-            onPress={() => router.push('/auth/signup' as any)}
+            onPress={() => router.push('/auth/parent-signup' as any)}
           >
             <ThemedText style={[styles.buttonText, styles.primaryButtonText]}>
-              Start Your Quest
+              Sign Up
             </ThemedText>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.button, styles.secondaryButton]}
-            onPress={() => router.push('/auth/login' as any)}
+            onPress={() => router.push('/auth/parent-signin' as any)}
           >
             <ThemedText style={[styles.buttonText, styles.secondaryButtonText]}>
-              Continue Your Adventure
+              Log In
+            </ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.button, styles.tertiaryButton]}
+            onPress={() => router.push('/auth/join-household' as any)}
+          >
+            <ThemedText style={[styles.buttonText, styles.tertiaryButtonText]}>
+              Join Household
             </ThemedText>
           </TouchableOpacity>
         </View>
@@ -127,6 +136,11 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#007AFF',
   },
+  tertiaryButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#999',
+  },
   buttonText: {
     fontSize: 18,
     fontWeight: '600',
@@ -136,5 +150,8 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     color: '#007AFF',
+  },
+  tertiaryButtonText: {
+    color: '#666',
   },
 });

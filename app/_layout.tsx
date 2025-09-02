@@ -5,8 +5,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
-import { useAuthStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
+import { useAppState } from '../store/appState';
 
 import { useColorScheme } from '@/hooks/useColorScheme';
 
@@ -27,19 +27,19 @@ export default function RootLayout() {
   }));
 
   // Auth initialization
-  const { setAuthenticated } = useAuthStore();
+  const { setAuthenticated, _hasHydrated } = useAppState();
 
   useEffect(() => {
     // Check initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setAuthenticated(!!session, session?.user?.id);
+      setAuthenticated(!!session);
     });
 
     // Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthenticated(!!session, session?.user?.id);
+      setAuthenticated(!!session);
     });
 
     return () => subscription.unsubscribe();
@@ -56,8 +56,12 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="auth/index" options={{ headerShown: false, title: "Auth" }} />
-          <Stack.Screen name="auth/login" options={{ headerShown: false, title: "Sign In" }} />
-          <Stack.Screen name="auth/signup" options={{ headerShown: false, title: "Sign Up" }} />
+          <Stack.Screen name="auth/profile-selector" options={{ headerShown: false, title: "Select Profile" }} />
+          <Stack.Screen name="auth/parent-signin" options={{ headerShown: false, title: "Parent Sign In" }} />
+          <Stack.Screen name="auth/parent-signup" options={{ headerShown: false, title: "Parent Sign Up" }} />
+          <Stack.Screen name="auth/join-household" options={{ headerShown: false, title: "Join Household" }} />
+          <Stack.Screen name="auth/add-edit-kid-profile" options={{ headerShown: false, title: "Add Kid Profile" }} />
+          <Stack.Screen name="auth/household-settings" options={{ headerShown: false, title: "Household Settings" }} />
           <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
           <Stack.Screen name="+not-found" />
         </Stack>

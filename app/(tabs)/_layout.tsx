@@ -7,14 +7,20 @@ import { IconSymbol } from '@/components/ui/IconSymbol';
 import TabBarBackground from '@/components/ui/TabBarBackground';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
+import { useCurrentProfile } from '../../store/appState';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const currentProfile = useCurrentProfile();
+  
+  // Check if user has parent/admin permissions (can manage chores)
+  const canManageChores = currentProfile?.profile_type === 'parent' || currentProfile?.role === 'admin';
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarActiveTintColor: '#34C759', // Quest green theme
+        tabBarInactiveTintColor: Colors[colorScheme ?? 'light'].tabIconDefault,
         headerShown: false,
         tabBarButton: HapticTab,
         tabBarBackground: TabBarBackground,
@@ -29,15 +35,31 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          title: "Today's Quests",
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="checklist" color={color} />,
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="stats"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: 'Progress',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="chart.bar.fill" color={color} />,
+        }}
+      />
+      {canManageChores && (
+        <Tabs.Screen
+          name="guild-master"
+          options={{
+            title: 'Guild Master',
+            tabBarIcon: ({ color }) => <IconSymbol size={28} name="crown.fill" color={color} />,
+          }}
+        />
+      )}
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Character',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.crop.circle.fill" color={color} />,
         }}
       />
     </Tabs>
