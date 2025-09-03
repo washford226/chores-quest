@@ -3,13 +3,13 @@ import React, { useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
-import { useAppState } from '../../store/appState';
 
 export default function JoinHouseholdScreen() {
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const { setHousehold } = useAppState();
+  const setCurrentHousehold = useUserStore(state => state.setCurrentHousehold);
 
   const handleJoinHousehold = async () => {
     if (loading) return;
@@ -56,7 +56,7 @@ export default function JoinHouseholdScreen() {
             text: 'Join',
             onPress: () => {
               // Store household data in app state
-              setHousehold(householdData);
+              setCurrentHousehold(householdData.id);
               router.replace('/auth/profile-selector' as any);
             }
           }

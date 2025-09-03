@@ -3,108 +3,69 @@ import { ThemedView } from '@/components/ThemedView';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useCurrentHousehold, useCurrentProfile } from '../../store/appState';
+import { useCompleteChore, useMyChoreInstances } from '../../lib/queries';
+import { useAuthStore, useUserStore } from '../../lib/store';
 
 export default function TodaysQuestsScreen() {
-  const currentProfile = useCurrentProfile();
-  const currentHousehold = useCurrentHousehold();
+  const { userId, isAuthenticated } = useAuthStore();
+  const { activeProfile, currentHouseholdId } = useUserStore();
   const [completedChores, setCompletedChores] = useState<Set<string>>(new Set());
   const [animatedValue] = useState(new Animated.Value(1));
 
+  // Queries
+  const { data: myChoreInstances = [], isLoading: choresLoading } = useMyChoreInstances(userId);
+  const completeChoreInstance = useCompleteChore();
+
   // Redirect to auth if not authenticated  
   useEffect(() => {
-    if (!currentProfile) {
-      router.replace('/auth/profile-selector' as any);
+    if (!isAuthenticated) {
+      router.replace('/auth/index' as any);
     }
-  }, [currentProfile]);
+  }, [isAuthenticated]);
 
-  // Mock chores data - will come from database later
-  const mockChores = {
-    // Personal chores assigned to current user for today
-    personal: [
-      {
-        id: '1',
-        name: 'Make your bed',
-        description: 'Straighten sheets and arrange pillows nicely',
-        points: 10,
-        type: 'personal',
-        due_date: 'today',
-        completed: false,
-      },
-      {
-        id: '2',
-        name: 'Clean your room',
-        description: 'Put toys away and organize desk',
-        points: 25,
-        type: 'personal',
-        due_date: 'today',
-        completed: false,
-      },
-    ],
+  // Process chore instances into categories
+  const processedChores = React.useMemo(() => {
+    if (!myChoreInstances) return { personal: [], group: [], weekly: [] };
+
+    const today = new Date().toDateString();
+    const startOfWeek = new Date();
+    startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
     
-    // Group chores - multiple people assigned
-    group: [
-      {
-        id: '3',
-        name: 'Family dinner cleanup',
-        description: 'Clear table, load dishwasher, wipe counters',
-        points: 30,
-        type: 'group',
-        due_date: 'today',
-        completed: false,
-        assigned_to: ['Alex', 'Sarah', 'Mom'],
-        completed_by: ['Mom'], // Mom already did her part
-        my_part_completed: false,
-      },
-      {
-        id: '4',
-        name: 'Weekend yard work',
-        description: 'Rake leaves and water plants together',
-        points: 50,
-        type: 'group',
-        due_date: 'today',
-        completed: false,
-        assigned_to: ['Alex', 'Dad'],
-        completed_by: [],
-        my_part_completed: false,
-      },
-    ],
-    
-    // Weekly chores - must be done this week
-    weekly: [
-      {
-        id: '5',
-        name: 'Take out recycling',
-        description: 'Sort and take recycling to curb before pickup day',
-        points: 15,
-        type: 'weekly',
-        due_date: 'this week',
-        completed: false,
-      },
-      {
-        id: '6',
-        name: 'Vacuum living room',
-        description: 'Vacuum all carpeted areas in living room',
-        points: 35,
-        type: 'weekly',
-        due_date: 'this week',
-        completed: true,
-        completed_by: 'You',
-      },
-      {
-        id: '7',
-        name: 'Family game night setup',
-        description: 'Set up games and snacks for family game night',
-        points: 40,
-        type: 'weekly-group',
-        due_date: 'this week',
-        completed: false,
-        assigned_to: ['Alex', 'Sarah'],
-        completed_by: [],
-        my_part_completed: false,
-      },
-    ],
-  };
+    const personal: any[] = [];
+    const group: any[] = [];
+    const weekly: any[] = [];
+
+    myChoreInstances.forEach((instance: any) => {
+      const instanceDate = new Date(instance.due_date).toDateString();
+      const chore = {
+        id: instance.id,
+        name: instance.chores?.title || 'Untitled Chore',
+        description: instance.chores?.description || '',
+        points: instance.chores?.point_value || 0,
+        completed: instance.status === 'completed' || instance.status === 'approved',
+        due_date: instance.due_date,
+        type: instance.type || 'personal',
+      };
+
+      // Categorize based on due date and type
+      if (instanceDate === today) {
+        if (instance.type === 'group') {
+          group.push({
+            ...chore,
+            assigned_to: ['You'], // Simplified for now
+            completed_by: chore.completed ? ['You'] : [],
+            my_part_completed: chore.completed,
+          });
+        } else {
+          personal.push(chore);
+        }
+      } else if (new Date(instance.due_date) >= startOfWeek) {
+        weekly.push(chore);
+      }
+    });
+
+    return { personal, group, weekly };
+  }, [myChoreInstances]);
 
   const playCompletionAnimation = () => {
     Animated.sequence([
@@ -121,16 +82,28 @@ export default function TodaysQuestsScreen() {
     ]).start();
   };
 
-  const handleCompleteChore = (choreId: string, choreData: any) => {
-    Alert.alert('Success!', `Chore completed! You earned ${choreData.points || 0} points!`, [
+  const handleCompleteChore = (instanceId: string, choreData: any) => {
+    if (completeChoreInstance.isPending) return;
+
+    completeChoreInstance.mutate(
+      { instanceId, notes: undefined, photo_url: undefined },
       {
-        text: 'Awesome!',
-        onPress: () => {
-          setCompletedChores(prev => new Set(prev).add(choreId));
-          playCompletionAnimation();
+        onSuccess: () => {
+          Alert.alert('Success!', `Chore completed! You earned ${choreData.points || 0} points!`, [
+            {
+              text: 'Awesome!',
+              onPress: () => {
+                playCompletionAnimation();
+              }
+            }
+          ]);
+        },
+        onError: (error: any) => {
+          console.error('Error completing chore:', error);
+          Alert.alert('Error', 'Failed to complete chore. Please try again.');
         }
       }
-    ]);
+    );
   };
 
   const getDifficultyColor = (difficulty: string) => {
@@ -151,8 +124,8 @@ export default function TodaysQuestsScreen() {
     }
   };
 
-  // If no household selected, show message to join one
-  if (!currentProfile) {
+  // If no profile selected, show message to join one
+  if (!activeProfile) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.emptyState}>
@@ -162,7 +135,7 @@ export default function TodaysQuestsScreen() {
           </ThemedText>
           <TouchableOpacity 
             style={styles.setupButton}
-            onPress={() => router.push('/household-setup' as any)}
+            onPress={() => router.push('/auth/index' as any)}
           >
             <ThemedText style={styles.setupButtonText}>Set Up Household</ThemedText>
           </TouchableOpacity>
@@ -172,21 +145,20 @@ export default function TodaysQuestsScreen() {
   }
 
   // Calculate progress and completed chores
-  const allChores = [...mockChores.personal, ...mockChores.group, ...mockChores.weekly];
-  const todaysChores = allChores.filter(chore => chore.due_date === 'today');
-  const myPersonalChores = mockChores.personal.filter(chore => !completedChores.has(chore.id));
-  const myGroupChores = mockChores.group.filter(chore => chore.due_date === 'today' && !chore.my_part_completed);
-  const myWeeklyChores = mockChores.weekly.filter(chore => !chore.completed && !completedChores.has(chore.id));
+  const allChores = [...processedChores.personal, ...processedChores.group, ...processedChores.weekly];
+  const todaysChores = [...processedChores.personal, ...processedChores.group];
+  const myPersonalChores = processedChores.personal.filter((chore: any) => !chore.completed);
+  const myGroupChores = processedChores.group.filter((chore: any) => !chore.my_part_completed);
+  const myWeeklyChores = processedChores.weekly.filter((chore: any) => !chore.completed);
   
-  const completedTodayChores = todaysChores.filter(chore => 
+  const completedTodayChores = todaysChores.filter((chore: any) => 
     chore.completed || 
-    completedChores.has(chore.id) || 
-    (chore.type === 'group' && (chore as any).my_part_completed)
+    (chore.type === 'group' && chore.my_part_completed)
   );
   
   const totalPointsToday = completedTodayChores.reduce((sum: number, chore: any) => {
     if (chore.type === 'group' && chore.my_part_completed) {
-      return sum + Math.floor(chore.points / chore.assigned_to.length); // Split points for group chores
+      return sum + Math.floor(chore.points / (chore.assigned_to?.length || 1)); // Split points for group chores
     }
     return sum + chore.points;
   }, 0);
@@ -211,9 +183,16 @@ export default function TodaysQuestsScreen() {
           <ThemedText style={styles.greeting}>
             Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}!
           </ThemedText>
-          <ThemedText style={styles.playerName}>{currentProfile.display_name}</ThemedText>
+          <ThemedText style={styles.playerName}>{activeProfile.display_name}</ThemedText>
         </View>
 
+        {/* Loading State */}
+        {choresLoading ? (
+          <View style={styles.loadingContainer}>
+            <ThemedText style={styles.loadingText}>Loading your chores...</ThemedText>
+          </View>
+        ) : (
+          <>
         {/* Daily Progress Card */}
         <Animated.View style={[styles.progressCard, { transform: [{ scale: animatedValue }] }]}>
           <View style={styles.progressHeader}>
@@ -345,6 +324,8 @@ export default function TodaysQuestsScreen() {
         )}
 
         <View style={{ height: 100 }} />
+        </>
+        )}
       </ScrollView>
     </ThemedView>
   );
@@ -884,5 +865,16 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 16,
     fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#7f8c8d',
+    textAlign: 'center',
   },
 });

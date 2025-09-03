@@ -3,21 +3,24 @@ import { useEffect } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { ThemedText } from '../components/ThemedText';
 import { ThemedView } from '../components/ThemedView';
-import { useCurrentProfile, useHasHydrated } from '../store/appState';
+import { useAuthStore, useUserStore } from '../lib/store';
 
 export default function Index() {
-  const hasHydrated = useHasHydrated();
-  const currentProfile = useCurrentProfile();
+  const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+  const activeProfile = useUserStore(state => state.activeProfile);
 
   useEffect(() => {
-    if (!hasHydrated) return;
+    // Add a small delay to ensure stores have hydrated
+    const timer = setTimeout(() => {
+      if (activeProfile) {
+        router.replace('/(tabs)');
+      } else {
+        router.replace('/auth/profile-selector' as any);
+      }
+    }, 100);
 
-    if (currentProfile) {
-      router.replace('/(tabs)');
-    } else {
-      router.replace('/auth/profile-selector' as any);
-    }
-  }, [hasHydrated, currentProfile]);
+    return () => clearTimeout(timer);
+  }, [activeProfile]);
 
   // Show loading while determining navigation
   return (

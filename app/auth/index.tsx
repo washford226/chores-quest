@@ -3,17 +3,18 @@ import { useEffect } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { useAppState } from '../../store/appState';
+import { useAuthStore, useUserStore } from '../../lib/store';
 
 export default function WelcomeScreen() {
-  const { currentProfile } = useAppState();
+  const { isAuthenticated } = useAuthStore();
+  const { activeProfile } = useUserStore();
 
   useEffect(() => {
-    // If already has a profile, redirect to main app
-    if (currentProfile) {
+    // If already authenticated and has a profile, redirect to main app
+    if (isAuthenticated && activeProfile) {
       router.replace('/(tabs)');
     }
-  }, [currentProfile]);
+  }, [isAuthenticated, activeProfile]);
 
   return (
     <ThemedView style={styles.container}>

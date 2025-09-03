@@ -5,8 +5,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
+import { useAuthStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
-import { useAppState } from '../store/appState';
 
 import { useColorScheme } from '@/hooks/useColorScheme';
 
@@ -27,19 +27,19 @@ export default function RootLayout() {
   }));
 
   // Auth initialization
-  const { setAuthenticated, _hasHydrated } = useAppState();
+  const { setAuthenticated } = useAuthStore();
 
   useEffect(() => {
     // Check initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setAuthenticated(!!session);
+      setAuthenticated(!!session, session?.user?.id);
     });
 
     // Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthenticated(!!session);
+      setAuthenticated(!!session, session?.user?.id);
     });
 
     return () => subscription.unsubscribe();
