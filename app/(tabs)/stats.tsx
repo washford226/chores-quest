@@ -1,26 +1,91 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { useCurrentProfile } from '../../store/appState';
+import { calculateXPProgress, useUserStore } from '../../lib/store';
+import { supabase } from '../../lib/supabase';
 
 const screenWidth = Dimensions.get('window').width;
 
 export default function StatsScreen() {
-  const currentProfile = useCurrentProfile();
+  const { activeProfile, currentHouseholdId } = useUserStore();
+  const [completionStats, setCompletionStats] = useState({
+    completedToday: 0,
+    completedThisWeek: 0,
+    completedThisMonth: 0,
+    currentStreak: 0,
+  });
 
-  // Mock data - these will come from your database queries later
-  const mockStats = {
-    totalXP: 1250,
-    currentStreak: 7,
-    longestStreak: 14,
-    completedToday: 3,
-    completedThisWeek: 18,
-    completedThisMonth: 67,
-    totalChoresCompleted: 234,
-    favoriteChore: 'Take out trash',
-    rank: 2,
-    totalHouseholdMembers: 4
+  // Calculate real stats from profile data
+  const xpProgress = activeProfile ? calculateXPProgress(activeProfile.total_xp) : null;
+  
+  const stats = {
+    totalXP: activeProfile?.total_xp || 0,
+    currentLevel: xpProgress?.level || 1,
+    ...completionStats,
+  };
+
+  useEffect(() => {
+    if (activeProfile?.id) {
+      loadCompletionStats();
+    }
+  }, [activeProfile?.id]);
+
+  const loadCompletionStats = async () => {
+    if (!activeProfile?.id) return;
+
+    try {
+      const now = new Date();
+      const today = now.toISOString().split('T')[0];
+      
+      // Get start of week (assuming week starts on Sunday)
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - now.getDay());
+      const weekStartStr = weekStart.toISOString().split('T')[0];
+      
+      // Get start of month
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const monthStartStr = monthStart.toISOString().split('T')[0];
+
+      // Today's completions
+      const { data: todayData, error: todayError } = await supabase
+        .from('chore_instances')
+        .select('id')
+        .eq('assigned_to', activeProfile.id)
+        .eq('status', 'completed')
+        .gte('completed_at', `${today}T00:00:00.000Z`)
+        .lt('completed_at', `${today}T23:59:59.999Z`);
+
+      // This week's completions
+      const { data: weekData, error: weekError } = await supabase
+        .from('chore_instances')
+        .select('id')
+        .eq('assigned_to', activeProfile.id)
+        .eq('status', 'completed')
+        .gte('completed_at', `${weekStartStr}T00:00:00.000Z`);
+
+      // This month's completions
+      const { data: monthData, error: monthError } = await supabase
+        .from('chore_instances')
+        .select('id')
+        .eq('assigned_to', activeProfile.id)
+        .eq('status', 'completed')
+        .gte('completed_at', `${monthStartStr}T00:00:00.000Z`);
+
+      if (todayError || weekError || monthError) {
+        console.error('Error loading completion stats:', { todayError, weekError, monthError });
+        return;
+      }
+
+      setCompletionStats({
+        completedToday: todayData?.length || 0,
+        completedThisWeek: weekData?.length || 0,
+        completedThisMonth: monthData?.length || 0,
+        currentStreak: 0, // TODO: Implement streak calculation
+      });
+    } catch (error) {
+      console.error('Error loading completion stats:', error);
+    }
   };
 
   return (
@@ -30,7 +95,7 @@ export default function StatsScreen() {
         <View style={styles.header}>
           <ThemedText style={styles.title}>Quest Progress</ThemedText>
           <ThemedText style={styles.subtitle}>
-            {currentProfile?.display_name || 'Adventurer'}'s Journey
+            {activeProfile?.display_name || 'Adventurer'}'s Journey
           </ThemedText>
         </View>
 
@@ -38,63 +103,52 @@ export default function StatsScreen() {
         <View style={styles.xpCard}>
           <View style={styles.xpHeader}>
             <ThemedText style={styles.xpLabel}>Total Experience</ThemedText>
-            <ThemedText style={styles.xpValue}>{mockStats.totalXP.toLocaleString()} XP</ThemedText>
+            <ThemedText style={styles.xpValue}>{stats.totalXP.toLocaleString()} XP</ThemedText>
           </View>
           <View style={styles.xpBar}>
-            <View style={[styles.xpProgress, { width: '75%' }]} />
+            <View style={[styles.xpProgress, { width: `${(xpProgress?.progress || 0) * 100}%` }]} />
           </View>
-          <ThemedText style={styles.xpNext}>250 XP to next level</ThemedText>
+          <ThemedText style={styles.xpNext}>
+            {xpProgress ? `${Math.max(0, xpProgress.nextLevelXP - xpProgress.currentLevelXP)} XP to next level` : '0 XP to next level'}
+          </ThemedText>
         </View>
 
         {/* Stats Grid */}
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>{mockStats.currentStreak}</ThemedText>
+            <ThemedText style={styles.statValue}>{stats.currentStreak}</ThemedText>
             <ThemedText style={styles.statLabel}>Current Streak</ThemedText>
             <ThemedText style={styles.statEmoji}>🔥</ThemedText>
           </View>
 
           <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>{mockStats.completedToday}</ThemedText>
+            <ThemedText style={styles.statValue}>{stats.completedToday}</ThemedText>
             <ThemedText style={styles.statLabel}>Today's Quests</ThemedText>
             <ThemedText style={styles.statEmoji}>⭐</ThemedText>
           </View>
 
           <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>{mockStats.completedThisWeek}</ThemedText>
+            <ThemedText style={styles.statValue}>{stats.completedThisWeek}</ThemedText>
             <ThemedText style={styles.statLabel}>This Week</ThemedText>
             <ThemedText style={styles.statEmoji}>📅</ThemedText>
           </View>
 
           <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>#{mockStats.rank}</ThemedText>
-            <ThemedText style={styles.statLabel}>Household Rank</ThemedText>
+            <ThemedText style={styles.statValue}>#{stats.currentLevel}</ThemedText>
+            <ThemedText style={styles.statLabel}>Current Level</ThemedText>
             <ThemedText style={styles.statEmoji}>🏆</ThemedText>
           </View>
         </View>
 
-        {/* Achievement Section */}
+        {/* Achievement Section - Coming Soon */}
         <View style={styles.achievementSection}>
-          <ThemedText style={styles.sectionTitle}>Recent Achievements</ThemedText>
+          <ThemedText style={styles.sectionTitle}>Achievements</ThemedText>
           
-          <View style={styles.achievementCard}>
-            <View style={styles.achievementIcon}>
-              <ThemedText style={styles.achievementEmoji}>🌟</ThemedText>
-            </View>
-            <View style={styles.achievementInfo}>
-              <ThemedText style={styles.achievementName}>Weekly Warrior</ThemedText>
-              <ThemedText style={styles.achievementDesc}>Completed 15+ chores this week</ThemedText>
-            </View>
-          </View>
-
-          <View style={styles.achievementCard}>
-            <View style={styles.achievementIcon}>
-              <ThemedText style={styles.achievementEmoji}>🔥</ThemedText>
-            </View>
-            <View style={styles.achievementInfo}>
-              <ThemedText style={styles.achievementName}>Streak Master</ThemedText>
-              <ThemedText style={styles.achievementDesc}>7-day completion streak</ThemedText>
-            </View>
+          <View style={styles.emptyState}>
+            <ThemedText style={styles.emptyStateEmoji}>�</ThemedText>
+            <ThemedText style={styles.emptyStateText}>
+              Complete quests to unlock achievements!
+            </ThemedText>
           </View>
         </View>
 
@@ -104,17 +158,17 @@ export default function StatsScreen() {
           
           <View style={styles.summaryRow}>
             <ThemedText style={styles.summaryLabel}>Total Chores Completed:</ThemedText>
-            <ThemedText style={styles.summaryValue}>{mockStats.completedThisMonth}</ThemedText>
+            <ThemedText style={styles.summaryValue}>{stats.completedThisMonth}</ThemedText>
           </View>
           
           <View style={styles.summaryRow}>
-            <ThemedText style={styles.summaryLabel}>Longest Streak:</ThemedText>
-            <ThemedText style={styles.summaryValue}>{mockStats.longestStreak} days</ThemedText>
+            <ThemedText style={styles.summaryLabel}>Current Level:</ThemedText>
+            <ThemedText style={styles.summaryValue}>Level {stats.currentLevel}</ThemedText>
           </View>
           
           <View style={styles.summaryRow}>
-            <ThemedText style={styles.summaryLabel}>Favorite Quest:</ThemedText>
-            <ThemedText style={styles.summaryValue}>{mockStats.favoriteChore}</ThemedText>
+            <ThemedText style={styles.summaryLabel}>Total XP:</ThemedText>
+            <ThemedText style={styles.summaryValue}>{stats.totalXP} XP</ThemedText>
           </View>
         </View>
       </ScrollView>
@@ -309,5 +363,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#2c3e50',
+  },
+  emptyState: {
+    alignItems: 'center',
+    padding: 32,
+    backgroundColor: 'white',
+    borderRadius: 16,
+    marginBottom: 20,
+  },
+  emptyStateEmoji: {
+    fontSize: 48,
+    marginBottom: 12,
+  },
+  emptyStateText: {
+    fontSize: 16,
+    color: '#7f8c8d',
+    textAlign: 'center',
   },
 });

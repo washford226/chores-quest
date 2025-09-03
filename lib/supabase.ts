@@ -68,12 +68,20 @@ export interface Chore {
   household_id: string;
   title: string;
   description?: string;
-  recurrence: 'once' | 'daily' | 'weekly' | 'monthly' | 'seasonal';
-  recurrence_days?: number[];
-  weight: number;
+  recurrence: 'once' | 'daily' | 'weekly' | 'monthly';
+  // Daily recurrence settings
+  daily_custom_days?: boolean; // true if custom days selected
+  daily_days?: number[]; // 0=Sunday, 1=Monday, etc.
+  // Weekly recurrence settings  
+  weekly_frequency?: 'every' | 'every_other' | 'every_third' | 'custom'; // frequency type
+  weekly_custom_weeks?: number[]; // [1,2,3,4] for weeks of month
+  // Monthly recurrence settings
+  monthly_timing?: 'early' | 'mid' | 'late'; // part of month
+  monthly_day_type?: 'specific' | 'weekday'; // specific date or day of week
+  monthly_day_value?: number; // day number or weekday (0=Sunday)
+  weight: number; // Used as difficulty (1-5)
   point_value: number;
   min_age?: number;
-  photo_required: boolean;
   active: boolean;
   created_by: string; // Profile ID of creator
   created_at: string;
@@ -82,12 +90,19 @@ export interface Chore {
 export interface ChoreInstance {
   id: string;
   chore_id: string;
+  household_id: string;
   assigned_to: string; // Profile ID
   due_date: string;
-  status: 'assigned' | 'submitted' | 'approved' | 'skipped';
+  status: 'pending' | 'completed' | 'overdue' | 'skipped';
   notes?: string;
   photo_url?: string;
+  completed_at?: string;
+  completed_by?: string; // Profile ID of who completed it
+  xp_awarded: number;
+  points_awarded: number;
+  approved_by?: string; // Profile ID of approving parent
   created_at: string;
+  updated_at: string;
 }
 
 export interface ChoreCompletion {

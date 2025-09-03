@@ -7,14 +7,14 @@ import { IconSymbol } from '@/components/ui/IconSymbol';
 import TabBarBackground from '@/components/ui/TabBarBackground';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
-import { useCurrentProfile } from '../../store/appState';
+import { useUserStore } from '../../lib/store';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
-  const currentProfile = useCurrentProfile();
+  const { activeProfile } = useUserStore();
   
   // Check if user has parent/admin permissions (can manage chores)
-  const canManageChores = currentProfile?.profile_type === 'parent' || currentProfile?.role === 'admin';
+  const canManageChores = activeProfile?.profile_type === 'parent' || activeProfile?.role === 'admin';
 
   return (
     <Tabs

@@ -3,24 +3,25 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { useUserStore } from '../../lib/store';
 import { Profile, supabase } from '../../lib/supabase';
-import { useAppState } from '../../store/appState';
 
 export default function ProfileSelectorScreen() {
   const [selectedProfile, setSelectedProfile] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
-  const { setProfile, currentHousehold } = useAppState();
+  const setActiveProfile = useUserStore(state => state.setActiveProfile);
+  const currentHouseholdId = useUserStore(state => state.currentHouseholdId);
   
   // Use current household name or fallback
-  const householdName = currentHousehold?.name || 'Your Household';
+  const householdName = 'Your Household'; // TODO: Load household name if needed
 
   useEffect(() => {
     loadHouseholdProfiles();
-  }, [currentHousehold]);
+  }, [currentHouseholdId]);
 
   const loadHouseholdProfiles = async () => {
-    if (!currentHousehold) {
+    if (!currentHouseholdId) {
       setLoading(false);
       return;
     }
@@ -29,7 +30,7 @@ export default function ProfileSelectorScreen() {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('household_id', currentHousehold.id)
+        .eq('household_id', currentHouseholdId)
         .order('created_at', { ascending: true });
 
       if (error) throw error;
@@ -60,7 +61,7 @@ export default function ProfileSelectorScreen() {
               const expectedPin = profile.pin_hash?.replace('simple:', '');
               if (pin === expectedPin) {
                 // Set active profile and navigate to parent mode
-                setProfile(profile);
+                setActiveProfile(profile);
                 router.replace('/(tabs)' as any);
               } else {
                 Alert.alert('Incorrect PIN', 'Please try again');
@@ -83,7 +84,7 @@ export default function ProfileSelectorScreen() {
               onPress: (pin) => {
                 const expectedPin = profile.pin_hash?.replace('simple:', '');
                 if (pin === expectedPin) {
-                  setProfile(profile);
+                  setActiveProfile(profile);
                   router.replace('/(tabs)' as any);
                 } else {
                   Alert.alert('Incorrect PIN', 'Please try again');
@@ -95,7 +96,7 @@ export default function ProfileSelectorScreen() {
         );
       } else {
         // No PIN required, go straight to kid dashboard
-        setProfile(profile);
+        setActiveProfile(profile);
         router.replace('/(tabs)' as any);
       }
     }

@@ -3,8 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
-import { useCurrentHousehold } from '../../store/appState';
 
 interface Profile {
   id: string;
@@ -27,7 +27,7 @@ export default function HouseholdSettingsScreen() {
   const [household, setHousehold] = useState<Household | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
-  const currentHousehold = useCurrentHousehold();
+  const currentHouseholdId = useUserStore(state => state.currentHouseholdId);
 
   useEffect(() => {
     loadHouseholdData();
@@ -36,7 +36,7 @@ export default function HouseholdSettingsScreen() {
   const loadHouseholdData = async () => {
     try {
       // Get current household ID from auth state
-      if (!currentHousehold?.id) {
+      if (!currentHouseholdId) {
         Alert.alert('Error', 'No household found. Please sign in again.');
         router.replace('/auth/profile-selector');
         return;
@@ -46,7 +46,7 @@ export default function HouseholdSettingsScreen() {
       const { data: householdData, error: householdError } = await supabase
         .from('households')
         .select('*')
-        .eq('id', currentHousehold.id)
+        .eq('id', currentHouseholdId)
         .single();
 
       if (householdError) throw householdError;
@@ -55,7 +55,7 @@ export default function HouseholdSettingsScreen() {
       const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
         .select('*')
-        .eq('household_id', currentHousehold.id)
+        .eq('household_id', currentHouseholdId)
         .order('created_at', { ascending: true });
 
       if (profilesError) throw profilesError;

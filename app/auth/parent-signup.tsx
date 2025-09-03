@@ -3,8 +3,8 @@ import React, { useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
-import { useAppState } from '../../store/appState';
 
 export default function ParentSignUpScreen() {
   const [email, setEmail] = useState('');
@@ -14,7 +14,9 @@ export default function ParentSignUpScreen() {
   const [householdName, setHouseholdName] = useState('');
   const [parentPin, setParentPin] = useState('');
   const [loading, setLoading] = useState(false);
-  const { setHousehold, setProfile } = useAppState();
+  const setAuthenticated = useAuthStore(state => state.setAuthenticated);
+  const setActiveProfile = useUserStore(state => state.setActiveProfile);
+  const setCurrentHousehold = useUserStore(state => state.setCurrentHousehold);
 
   const handleSignUp = async () => {
     if (loading) return;
@@ -126,8 +128,9 @@ export default function ParentSignUpScreen() {
         console.log('Profile created:', profileData);
 
         // Store in app state
-        setHousehold(householdData);
-        setProfile(profileData);
+        setCurrentHousehold(householdData.id);
+        setActiveProfile(profileData);
+        setAuthenticated(true, authData.user.id);
 
         Alert.alert(
           'Success!', 

@@ -3,14 +3,16 @@ import React, { useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
-import { useAppState } from '../../store/appState';
 
 export default function ParentSignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { setHousehold, setProfile } = useAppState();
+  const setAuthenticated = useAuthStore(state => state.setAuthenticated);
+  const setActiveProfile = useUserStore(state => state.setActiveProfile);
+  const setCurrentHousehold = useUserStore(state => state.setCurrentHousehold);
 
   const handleSignIn = async () => {
     if (loading) return;
@@ -45,8 +47,8 @@ export default function ParentSignInScreen() {
         if (profileError) throw profileError;
 
         // Store in app state
-        setProfile(null); // Clear any existing profile selection
-        setHousehold(profileData.households);
+        setAuthenticated(true, data.user.id);
+        setCurrentHousehold(profileData.households?.id);
 
         router.replace('/auth/profile-selector' as any);
       }
