@@ -5,7 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
-import { useAuthStore } from '../lib/store';
+import { useAuthStore, useUserStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 
 import { useColorScheme } from '@/hooks/useColorScheme';
@@ -28,11 +28,16 @@ export default function RootLayout() {
 
   // Auth initialization
   const { setAuthenticated } = useAuthStore();
+  const { clearUserData } = useUserStore();
 
   useEffect(() => {
     // Check initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setAuthenticated(!!session, session?.user?.id);
+      // Clear user data if no session
+      if (!session) {
+        clearUserData();
+      }
     });
 
     // Listen for auth changes
@@ -40,10 +45,14 @@ export default function RootLayout() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setAuthenticated(!!session, session?.user?.id);
+      // Clear user data when signing out
+      if (!session) {
+        clearUserData();
+      }
     });
 
     return () => subscription.unsubscribe();
-  }, [setAuthenticated]);
+  }, [setAuthenticated, clearUserData]);
 
   if (!loaded) {
     // Async font loading only occurs in development.
@@ -53,15 +62,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
+        <Stack initialRouteName="index">
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="auth/index" options={{ headerShown: false, title: "Auth" }} />
-          <Stack.Screen name="auth/profile-selector" options={{ headerShown: false, title: "Select Profile" }} />
-          <Stack.Screen name="auth/parent-signin" options={{ headerShown: false, title: "Parent Sign In" }} />
-          <Stack.Screen name="auth/parent-signup" options={{ headerShown: false, title: "Parent Sign Up" }} />
-          <Stack.Screen name="auth/join-household" options={{ headerShown: false, title: "Join Household" }} />
-          <Stack.Screen name="auth/add-edit-kid-profile" options={{ headerShown: false, title: "Add Kid Profile" }} />
-          <Stack.Screen name="auth/household-settings" options={{ headerShown: false, title: "Household Settings" }} />
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
           <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
           <Stack.Screen name="+not-found" />
         </Stack>

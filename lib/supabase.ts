@@ -68,7 +68,7 @@ export interface Chore {
   household_id: string;
   title: string;
   description?: string;
-  recurrence: 'once' | 'daily' | 'weekly' | 'monthly';
+  chore_type: 'once' | 'daily' | 'weekly' | 'monthly';
   // Daily recurrence settings
   daily_custom_days?: boolean; // true if custom days selected
   daily_days?: number[]; // 0=Sunday, 1=Monday, etc.
@@ -85,6 +85,10 @@ export interface Chore {
   active: boolean;
   created_by: string; // Profile ID of creator
   created_at: string;
+  // Quest generation tracking
+  next_generation_date?: string;
+  last_generated_week?: string;
+  assignment_strategy: 'smart' | 'single' | 'group' | 'all';
 }
 
 export interface ChoreInstance {
@@ -103,6 +107,10 @@ export interface ChoreInstance {
   approved_by?: string; // Profile ID of approving parent
   created_at: string;
   updated_at: string;
+  // Quest generation tracking
+  week_identifier?: string; // e.g., "2025-W36"
+  generation_batch_id?: string;
+  assignment_group?: string[]; // For group assignments
 }
 
 export interface ChoreCompletion {
@@ -114,6 +122,19 @@ export interface ChoreCompletion {
   points_awarded: number;
   approved_by?: string; // Profile ID of approving parent
   approved_at?: string;
+}
+
+export interface QuestGenerationLog {
+  id: string;
+  household_id?: string;
+  week_identifier: string; // e.g., "2025-W36"
+  generation_date: string;
+  quests_generated: number;
+  instances_created: number;
+  errors: string[];
+  success: boolean;
+  execution_time_ms: number;
+  created_at: string;
 }
 
 export interface Reward {
