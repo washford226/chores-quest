@@ -8,7 +8,7 @@ import { supabase } from '../../lib/supabase';
 
 export default function ProfileScreen() {
   const { isAuthenticated, setAuthenticated } = useAuthStore();
-  const { activeProfile } = useUserStore();
+  const { activeProfile, clearUserData } = useUserStore();
   const [signingOut, setSigningOut] = useState(false);
 
   // Calculate XP progress from profile data
@@ -28,14 +28,40 @@ export default function ProfileScreen() {
           onPress: async () => {
             setSigningOut(true);
             try {
+              // Clear the user data first
+              clearUserData();
+              
+              // Sign out from Supabase
               await supabase.auth.signOut();
+              
+              // Clear auth state
               setAuthenticated(false);
-              router.replace('/auth/index' as any);
+              
+              // Navigate to auth screen
+              router.replace('auth' as any);
             } catch (error: any) {
+              console.error('Sign out error:', error);
               Alert.alert('Error', 'Failed to sign out. Please try again.');
             } finally {
               setSigningOut(false);
             }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleSwitchUser = () => {
+    Alert.alert(
+      'Switch User',
+      'Switch to a different profile in your household?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Switch User',
+          onPress: () => {
+            // Navigate to profile selector to choose different user
+            router.replace('auth/profile-selector' as any);
           }
         }
       ]
@@ -133,6 +159,15 @@ export default function ProfileScreen() {
 
           <TouchableOpacity style={styles.actionButton}>
             <ThemedText style={styles.actionButtonText}>Customize Avatar</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.switchUserButton]}
+            onPress={handleSwitchUser}
+          >
+            <ThemedText style={[styles.actionButtonText, styles.switchUserText]}>
+              🔄 Switch User
+            </ThemedText>
           </TouchableOpacity>
 
           <TouchableOpacity 
@@ -400,6 +435,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   signOutText: {
+    color: 'white',
+    fontWeight: '600',
+  },
+  switchUserButton: {
+    backgroundColor: '#007AFF',
+  },
+  switchUserText: {
     color: 'white',
     fontWeight: '600',
   },

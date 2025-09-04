@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { useCreateChore, useHouseholdChores } from '../../lib/queries';
+import { useCreateChore, useDeleteChore, useHouseholdChoreInstances, useHouseholdChores } from '../../lib/queries';
 import { useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
+import { generateCurrentWeekInstances, getNextMonday } from '../../lib/utils/choreUtils';
 
 export default function GuildMasterScreen() {
   const { activeProfile, currentHouseholdId } = useUserStore();
@@ -16,13 +17,13 @@ export default function GuildMasterScreen() {
   // Enhanced form state
   const [newChoreName, setNewChoreName] = useState('');
   const [newChoreDesc, setNewChoreDesc] = useState('');
-  const [choreWeight, setChoreWeight] = useState<number>(2); // Difficulty level (1-5)
+  const [choreWeight, setChoreWeight] = useState<number>(3); // Difficulty level: Easy(1), Medium(3), Hard(5)
   const [pointValue, setPointValue] = useState<number>(10); // Points rewarded
   const [choreType, setChoreType] = useState<'once' | 'daily' | 'weekly' | 'monthly'>('daily');
   
   // Daily settings
   const [dailyCustomDays, setDailyCustomDays] = useState<boolean>(false);
-  const [dailyDays, setDailyDays] = useState<number[]>([1,2,3,4,5]); // Default Mon-Fri
+  const [dailyDays, setDailyDays] = useState<number[]>([0,1,2,3,4,5,6]); // Default all 7 days (Sun=0, Mon=1, ... Sat=6)
   
   // Weekly settings - now about frequency, not days
   const [weeklyFrequency, setWeeklyFrequency] = useState<'every' | 'every_other' | 'every_third' | 'custom'>('every');
@@ -39,7 +40,9 @@ export default function GuildMasterScreen() {
 
   // Queries for real data
   const { data: householdChores = [], isLoading: choresLoading } = useHouseholdChores(currentHouseholdId);
+  const { data: todaysChoreInstances = [], isLoading: instancesLoading } = useHouseholdChoreInstances(currentHouseholdId);
   const createChoreMutation = useCreateChore();
+  const deleteChoreMutation = useDeleteChore();
 
   useEffect(() => {
     loadHouseholdProfiles();
@@ -159,15 +162,18 @@ export default function GuildMasterScreen() {
     }
 
     try {
-      // Create the base chore first
+      // Get next Monday for scheduling
+      const nextMonday = getNextMonday();
+      
+      // Create the quest template (no instances yet)
       createChoreMutation.mutate({
         household_id: currentHouseholdId,
         title: newChoreName.trim(),
         description: newChoreDesc.trim() || undefined,
-        recurrence: choreType,
+        chore_type: choreType,
         // Daily settings
         daily_custom_days: choreType === 'daily' ? dailyCustomDays : undefined,
-        daily_days: choreType === 'daily' && dailyCustomDays ? dailyDays : undefined,
+        daily_days: choreType === 'daily' ? (dailyCustomDays ? dailyDays : [0,1,2,3,4,5,6]) : undefined,
         // Weekly settings
         weekly_frequency: choreType === 'weekly' ? weeklyFrequency : undefined,
         weekly_custom_weeks: choreType === 'weekly' && weeklyFrequency === 'custom' ? weeklyCustomWeeks : undefined,
@@ -178,149 +184,69 @@ export default function GuildMasterScreen() {
         weight: choreWeight,
         point_value: pointValue,
         active: true,
+        // Quest generation settings
+        assignment_strategy: assignmentType === 'auto-weight' ? 'smart' : 
+                           assignmentType === 'single' ? 'single' :
+                           assignmentType === 'multiple-all' ? 'all' : 'group',
+        next_generation_date: nextMonday.toISOString(),
       }, {
         onSuccess: async (newChore: any) => {
-          // Now handle assignment based on type
-          let assignmentTargets: string[] = [];
-
-          if (assignmentType === 'auto-weight') {
-            // Use smart assignment
-            const optimalAssignment = await getOptimalAssignment(choreWeight, profiles);
-            assignmentTargets = [optimalAssignment];
-          } else if (assignmentType === 'single') {
-            assignmentTargets = selectedMembers.slice(0, 1); // Just the first one
-          } else if (assignmentType === 'multiple-all' || assignmentType === 'multiple-one') {
-            assignmentTargets = selectedMembers;
-          }
-
-          // Create chore instances based on assignment type
-          if (assignmentType === 'multiple-all') {
-            // Everyone must complete separately
-            for (const memberId of assignmentTargets) {
-              await createChoreInstance(newChore.id, memberId);
-            }
-            Alert.alert('Success!', `Quest created and assigned to ${assignmentTargets.length} members!`);
-          } else if (assignmentType === 'multiple-one') {
-            // Group quest - anyone can complete
-            // Create one instance assigned to first member but mark as group quest
-            if (assignmentTargets.length > 0) {
-              await createChoreInstance(newChore.id, assignmentTargets[0], assignmentTargets);
-              Alert.alert('Success!', 'Group quest created! Any selected member can complete it.');
-            }
-          } else {
-            // Single assignment (auto-weight or manual single)
-            if (assignmentTargets.length > 0) {
-              await createChoreInstance(newChore.id, assignmentTargets[0]);
-              const assignedMember = profiles.find(p => p.id === assignmentTargets[0]);
-              Alert.alert('Success!', `Quest assigned to ${assignedMember?.display_name || 'member'}!`);
+          // Create quest instances for the current week immediately using tested utility
+          const instances = generateCurrentWeekInstances(
+            {
+              id: newChore.id,
+              household_id: newChore.household_id,
+              chore_type: newChore.chore_type,
+              daily_custom_days: newChore.daily_custom_days,
+              daily_days: newChore.daily_days,
+              title: newChore.title
+            },
+            assignmentType,
+            selectedMembers
+          );
+          
+          let currentWeekSuccess = true;
+          if (instances.length > 0) {
+            const { error } = await supabase
+              .from('chore_instances')
+              .insert(instances);
+            
+            if (error) {
+              console.error('Error creating current week instances:', error);
+              currentWeekSuccess = false;
             }
           }
-
+          
+          const strategyName = assignmentType === 'auto-weight' ? 'Smart Assignment' :
+                              assignmentType === 'single' ? 'Single Member' :
+                              assignmentType === 'multiple-all' ? 'All Members' : 'Group Quest';
+          
+          const message = currentWeekSuccess && instances.length > 0
+            ? `"${newChore.title}" has been created! ${instances.length} quest instance${instances.length === 1 ? '' : 's'} for this week ${instances.length === 1 ? 'is' : 'are'} ready, and future weeks will be generated automatically starting ${nextMonday.toLocaleDateString()} using ${strategyName}.`
+            : `"${newChore.title}" template created! Future quests will be generated starting ${nextMonday.toLocaleDateString()} using ${strategyName}.`;
+          
+          Alert.alert('Quest Template Created!', message);
           resetForm();
         },
         onError: (error: any) => {
-          console.error('Error creating chore:', error);
-          Alert.alert('Error', 'Failed to create quest. Please try again.');
+          console.error('Error creating quest template:', error);
+          Alert.alert('Error', 'Failed to create quest template. Please try again.');
         }
       });
     } catch (error) {
-      console.error('Error in chore creation process:', error);
+      console.error('Error in quest creation process:', error);
       Alert.alert('Error', 'Something went wrong. Please try again.');
-    }
-  };
-
-  // Helper to create chore instances
-  const createChoreInstance = async (choreId: string, assignedTo: string, groupMembers?: string[]) => {
-    const { error } = await supabase
-      .from('chore_instances')
-      .insert({
-        chore_id: choreId,
-        assigned_to: assignedTo,
-        household_id: currentHouseholdId,
-        due_date: new Date().toISOString(),
-        status: 'pending',
-        // Store group members in metadata if applicable
-        ...(groupMembers && groupMembers.length > 1 && {
-          // Note: You might need to add a group_members field to store this
-          // For now, we'll just assign to the primary member
-        })
-      });
-
-    if (error) {
-      console.error('Error creating chore instance:', error);
-      throw error;
-    }
-  };
-
-  // Helper function for weight-based auto-assignment
-  const getOptimalAssignment = async (choreWeight: number, profiles: any[]): Promise<string> => {
-    if (!currentHouseholdId) return profiles[0]?.id || '';
-
-    try {
-      // Get current workload for each kid
-      const workloads = await Promise.all(
-        profiles
-          .filter(p => p.profile_type === 'kid')
-          .map(async (profile) => {
-            // Get active chore instances for this kid
-            const { data: activeChores, error } = await supabase
-              .from('chore_instances')
-              .select(`
-                id,
-                chores (
-                  weight,
-                  point_value
-                )
-              `)
-              .eq('assigned_to', profile.id)
-              .eq('status', 'pending')
-              .eq('household_id', currentHouseholdId);
-
-            if (error) {
-              console.error('Error loading workload for', profile.display_name, ':', error);
-              return { profileId: profile.id, workload: 0, displayName: profile.display_name };
-            }
-
-            // Calculate total workload (sum of weights)
-            const totalWorkload = (activeChores || []).reduce((sum, instance) => {
-              // Access chores as an object, not array
-              const choreWeight = (instance.chores as any)?.weight || 1;
-              return sum + choreWeight;
-            }, 0);
-
-            return {
-              profileId: profile.id,
-              workload: totalWorkload,
-              displayName: profile.display_name
-            };
-          })
-      );
-
-      // Find the kid with the lowest workload
-      const optimalAssignment = workloads.reduce((min, current) => 
-        current.workload < min.workload ? current : min
-      );
-
-      console.log('Workload analysis:', workloads);
-      console.log('Optimal assignment:', optimalAssignment);
-
-      return optimalAssignment.profileId;
-    } catch (error) {
-      console.error('Error in weight-based assignment:', error);
-      // Fallback to random assignment
-      const kids = profiles.filter(p => p.profile_type === 'kid');
-      return kids[Math.floor(Math.random() * kids.length)]?.id || '';
     }
   };
 
   const resetForm = () => {
     setNewChoreName('');
     setNewChoreDesc('');
-    setChoreWeight(2);
+    setChoreWeight(3);
     setPointValue(10);
     setChoreType('daily');
     setDailyCustomDays(false);
-    setDailyDays([1,2,3,4,5]); // Default Mon-Fri
+    setDailyDays([0,1,2,3,4,5,6]); // Default all 7 days
     setWeeklyFrequency('every');
     setWeeklyCustomWeeks([1]);
     setMonthlyTiming('early');
@@ -341,9 +267,25 @@ export default function GuildMasterScreen() {
         { 
           text: 'Delete', 
           style: 'destructive',
-          onPress: () => {
-            // TODO: Implement actual chore deletion
-            Alert.alert('Deleted', 'Quest removed from the guild!');
+          onPress: async () => {
+            try {
+              if (!currentHouseholdId) {
+                Alert.alert('Error', 'No household selected');
+                return;
+              }
+              
+              // Show loading state - the mutation automatically handles loading state
+              await deleteChoreMutation.mutateAsync({ 
+                choreId, 
+                householdId: currentHouseholdId 
+              });
+              
+              // Success feedback
+              Alert.alert('Success', 'Quest removed from the guild!');
+            } catch (error) {
+              console.error('Error deleting chore:', error);
+              Alert.alert('Error', 'Failed to delete quest. Please try again.');
+            }
           }
         }
       ]
@@ -405,23 +347,27 @@ export default function GuildMasterScreen() {
             <View style={styles.inputContainer}>
               <ThemedText style={styles.inputLabel}>Difficulty Level</ThemedText>
               <View style={styles.difficultySelector}>
-                {[1, 2, 3, 4, 5].map((level) => (
+                {[
+                  { value: 1, label: 'Easy', stars: 1 },
+                  { value: 3, label: 'Medium', stars: 2 },
+                  { value: 5, label: 'Hard', stars: 3 }
+                ].map((difficulty) => (
                   <TouchableOpacity
-                    key={level}
+                    key={difficulty.value}
                     style={[
                       styles.difficultyButton,
-                      choreWeight === level && styles.difficultyButtonSelected
+                      choreWeight === difficulty.value && styles.difficultyButtonSelected
                     ]}
                     onPress={() => {
-                      setChoreWeight(level);
-                      setPointValue(level * 10); // Auto-adjust points
+                      setChoreWeight(difficulty.value);
+                      setPointValue(difficulty.value * 10); // Auto-adjust points
                     }}
                   >
                     <ThemedText style={[
                       styles.difficultyText,
-                      choreWeight === level && styles.difficultyTextSelected
+                      choreWeight === difficulty.value && styles.difficultyTextSelected
                     ]}>
-                      {'⭐'.repeat(level)} {level === 1 ? 'Very Easy' : level === 2 ? 'Easy' : level === 3 ? 'Medium' : level === 4 ? 'Hard' : 'Very Hard'}
+                      {'⭐'.repeat(difficulty.stars)} {difficulty.label}
                     </ThemedText>
                   </TouchableOpacity>
                 ))}
@@ -841,7 +787,7 @@ export default function GuildMasterScreen() {
                   <View style={styles.choreInfo}>
                     <ThemedText style={styles.choreName}>{chore.title}</ThemedText>
                     <ThemedText style={styles.choreAssignee}>
-                      Recurrence: {chore.recurrence}
+                      Recurrence: {chore.chore_type}
                     </ThemedText>
                   </View>
                   <View style={styles.choreXP}>
@@ -856,21 +802,117 @@ export default function GuildMasterScreen() {
                 <View style={styles.choreFooter}>
                   <View style={styles.choreStats}>
                     <ThemedText style={styles.choreFreq}>
-                      📅 {chore.recurrence.charAt(0).toUpperCase() + chore.recurrence.slice(1)}
+                      📅 {chore.chore_type.charAt(0).toUpperCase() + chore.chore_type.slice(1)}
                     </ThemedText>
                     <ThemedText style={styles.choreLastDone}>
                       Created: {new Date(chore.created_at).toLocaleDateString()}
                     </ThemedText>
                   </View>
                   <TouchableOpacity 
-                    style={styles.deleteButton}
+                    style={[
+                      styles.deleteButton,
+                      deleteChoreMutation.isPending && styles.deleteButtonDisabled
+                    ]}
                     onPress={() => handleDeleteChore(chore.id, chore.title)}
+                    disabled={deleteChoreMutation.isPending}
                   >
-                    <ThemedText style={styles.deleteButtonText}>🗑️</ThemedText>
+                    <ThemedText style={styles.deleteButtonText}>
+                      {deleteChoreMutation.isPending ? '⏳' : '🗑️'}
+                    </ThemedText>
                   </TouchableOpacity>
               </View>
             </View>
           ))
+          )}
+        </View>
+
+        {/* Today's Chore Instances */}
+        <View style={styles.questsSection}>
+          <ThemedText style={styles.sectionTitle}>Today's Assignments</ThemedText>
+          <ThemedText style={styles.sectionSubtitle}>
+            All household members' chores for today
+          </ThemedText>
+          
+          {instancesLoading ? (
+            <View style={styles.loadingContainer}>
+              <ThemedText style={styles.loadingText}>Loading today's assignments...</ThemedText>
+            </View>
+          ) : todaysChoreInstances.length === 0 ? (
+            <View style={styles.emptyState}>
+              <ThemedText style={styles.emptyText}>No chores assigned for today.</ThemedText>
+            </View>
+          ) : (
+            todaysChoreInstances.map((instance: any) => (
+              <View key={instance.id} style={styles.choreInstanceCard}>
+                <View style={styles.choreHeader}>
+                  <View style={styles.choreInfo}>
+                    <View style={styles.choreNameRow}>
+                      <ThemedText style={styles.choreName}>
+                        {instance.chores?.title || 'Untitled Chore'}
+                      </ThemedText>
+                      <View style={[
+                        styles.statusBadge,
+                        instance.status === 'completed' ? styles.statusCompleted :
+                        instance.status === 'pending' ? styles.statusPending :
+                        styles.statusOverdue
+                      ]}>
+                        <ThemedText style={styles.statusText}>
+                          {instance.status.charAt(0).toUpperCase() + instance.status.slice(1)}
+                        </ThemedText>
+                      </View>
+                    </View>
+                    
+                    <View style={styles.assignmentInfo}>
+                      <ThemedText style={styles.assigneeText}>
+                        👤 Assigned to: {instance.assigned_to_profile?.display_name || 'Unknown'}
+                      </ThemedText>
+                      {instance.status === 'completed' && instance.completed_by_profile && (
+                        <ThemedText style={styles.completedByText}>
+                          ✅ Completed by: {instance.completed_by_profile.display_name}
+                        </ThemedText>
+                      )}
+                      {instance.completed_at && (
+                        <ThemedText style={styles.completedAtText}>
+                          🕒 Completed: {new Date(instance.completed_at).toLocaleTimeString()}
+                        </ThemedText>
+                      )}
+                    </View>
+
+                    {instance.chores?.description && (
+                      <ThemedText style={styles.choreDescription}>
+                        {instance.chores.description}
+                      </ThemedText>
+                    )}
+                    
+                    <View style={styles.choreDetails}>
+                      <ThemedText style={styles.choreType}>
+                        📅 {instance.chores?.chore_type || 'daily'}
+                      </ThemedText>
+                      <ThemedText style={styles.chorePoints}>
+                        ⭐ {instance.chores?.point_value || 0} points
+                      </ThemedText>
+                      {instance.points_awarded > 0 && (
+                        <ThemedText style={styles.pointsAwarded}>
+                          🏆 Earned: {instance.points_awarded} points
+                        </ThemedText>
+                      )}
+                    </View>
+
+                    {/* Debug info for development */}
+                    <View style={styles.debugInfo}>
+                      <ThemedText style={styles.debugText}>Instance ID: {instance.id}</ThemedText>
+                      <ThemedText style={styles.debugText}>Due: {new Date(instance.due_date).toLocaleString()}</ThemedText>
+                      {instance.week_identifier && (
+                        <ThemedText style={styles.debugText}>Week: {instance.week_identifier}</ThemedText>
+                      )}
+                      {instance.generation_batch_id && (
+                        <ThemedText style={styles.debugText}>Batch: {instance.generation_batch_id}</ThemedText>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              </View>
+            ))
           )}
         </View>
 
@@ -1075,6 +1117,17 @@ const styles = StyleSheet.create({
     color: '#2c3e50',
     marginBottom: 4,
   },
+  choreNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  choreDescription: {
+    fontSize: 14,
+    color: '#7f8c8d',
+    marginBottom: 8,
+  },
   choreAssignee: {
     fontSize: 14,
     color: '#7f8c8d',
@@ -1114,6 +1167,9 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     padding: 8,
+  },
+  deleteButtonDisabled: {
+    opacity: 0.5,
   },
   deleteButtonText: {
     fontSize: 18,
@@ -1452,5 +1508,94 @@ const styles = StyleSheet.create({
   },
   dayTypeTextSelected: {
     color: 'white',
+  },
+  sectionSubtitle: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#2c3e50',
+    marginBottom: 12,
+  },
+  choreInstanceCard: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.22,
+    shadowRadius: 2.22,
+    elevation: 3,
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+  },
+  statusCompleted: {
+    backgroundColor: '#d4edda',
+  },
+  statusPending: {
+    backgroundColor: '#fff3cd',
+  },
+  statusOverdue: {
+    backgroundColor: '#f8d7da',
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  assignmentInfo: {
+    marginBottom: 8,
+  },
+  assigneeText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2c3e50',
+  },
+  completedByText: {
+    fontSize: 12,
+    color: '#28a745',
+    marginTop: 4,
+  },
+  completedAtText: {
+    fontSize: 12,
+    color: '#6c757d',
+    marginTop: 2,
+  },
+  choreDetails: {
+    marginTop: 8,
+  },
+  choreType: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#495057',
+  },
+  chorePoints: {
+    fontSize: 12,
+    color: '#007AFF',
+    marginTop: 2,
+  },
+  pointsAwarded: {
+    fontSize: 12,
+    color: '#28a745',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  debugInfo: {
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 4,
+  },
+  debugText: {
+    fontSize: 10,
+    color: '#6c757d',
+    fontFamily: 'monospace',
   },
 });

@@ -13,7 +13,7 @@ export default function TodaysQuestsScreen() {
   const [animatedValue] = useState(new Animated.Value(1));
 
   // Queries
-  const { data: myChoreInstances = [], isLoading: choresLoading } = useMyChoreInstances(userId);
+  const { data: myChoreInstances = [], isLoading: choresLoading } = useMyChoreInstances(activeProfile?.id);
   const completeChoreInstance = useCompleteChore();
 
   // Redirect to auth if not authenticated  
@@ -45,6 +45,21 @@ export default function TodaysQuestsScreen() {
         completed: instance.status === 'completed' || instance.status === 'approved',
         due_date: instance.due_date,
         type: instance.type || 'personal',
+        // Additional chore instance fields
+        chore_id: instance.chore_id,
+        household_id: instance.household_id,
+        assigned_to: instance.assigned_to,
+        status: instance.status,
+        notes: instance.notes,
+        photo_url: instance.photo_url,
+        completed_at: instance.completed_at,
+        completed_by: instance.completed_by,
+        xp_awarded: instance.xp_awarded,
+        points_awarded: instance.points_awarded,
+        approved_by: instance.approved_by,
+        week_identifier: instance.week_identifier,
+        generation_batch_id: instance.generation_batch_id,
+        assignment_group: instance.assignment_group,
       };
 
       // Categorize based on due date and type
@@ -66,6 +81,20 @@ export default function TodaysQuestsScreen() {
 
     return { personal, group, weekly };
   }, [myChoreInstances]);
+
+  // Debug: Log chore instances to verify all fields are present
+  React.useEffect(() => {
+    console.log('Debug - User ID:', userId);
+    console.log('Debug - Active Profile ID:', activeProfile?.id);
+    console.log('Debug - Active Profile:', activeProfile);
+    
+    if (myChoreInstances && myChoreInstances.length > 0) {
+      console.log('Fetched chore instances:', myChoreInstances);
+      console.log('Sample instance fields:', Object.keys(myChoreInstances[0]));
+    } else {
+      console.log('No chore instances found for profile ID:', activeProfile?.id);
+    }
+  }, [myChoreInstances, userId, activeProfile]);
 
   const playCompletionAnimation = () => {
     Animated.sequence([
@@ -184,6 +213,15 @@ export default function TodaysQuestsScreen() {
             Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}!
           </ThemedText>
           <ThemedText style={styles.playerName}>{activeProfile.display_name}</ThemedText>
+        </View>
+
+        {/* Debug: Show chore instances info */}
+        <View style={styles.debugInfo}>
+          <ThemedText style={styles.debugText}>Total Chore Instances Loaded: {myChoreInstances?.length || 0}</ThemedText>
+          <ThemedText style={styles.debugText}>Personal: {processedChores.personal.length}, Group: {processedChores.group.length}, Weekly: {processedChores.weekly.length}</ThemedText>
+          {myChoreInstances && myChoreInstances.length > 0 && (
+            <ThemedText style={styles.debugText}>Sample Instance ID: {myChoreInstances[0].id}</ThemedText>
+          )}
         </View>
 
         {/* Loading State */}
@@ -336,6 +374,10 @@ const ChoreCard = ({ chore, onComplete, completedChores }: any) => {
   const getTypeLabel = (chore: any) => {
     if (chore.due_date === 'today') return 'Today';
     if (chore.due_date === 'this week') return 'This Week';
+    // Format the actual due date nicely
+    if (chore.due_date) {
+      return new Date(chore.due_date).toLocaleDateString();
+    }
     return chore.due_date;
   };
 
@@ -349,7 +391,24 @@ const ChoreCard = ({ chore, onComplete, completedChores }: any) => {
             {chore.type === 'weekly' && <View style={styles.weeklyBadge}><ThemedText style={styles.weeklyBadgeText}>Weekly</ThemedText></View>}
           </View>
           <ThemedText style={styles.choreDescription}>{chore.description}</ThemedText>
-          <ThemedText style={styles.choreDate}>{getTypeLabel(chore)}</ThemedText>
+          <ThemedText style={styles.choreDate}>Due: {getTypeLabel(chore)}</ThemedText>
+          
+          {/* Show chore instance details for debugging */}
+          <View style={styles.debugInfo}>
+            <ThemedText style={styles.debugText}>Instance ID: {chore.id}</ThemedText>
+            <ThemedText style={styles.debugText}>Chore ID: {chore.chore_id}</ThemedText>
+            <ThemedText style={styles.debugText}>Status: {chore.status || 'pending'}</ThemedText>
+            <ThemedText style={styles.debugText}>Household: {chore.household_id}</ThemedText>
+            {chore.week_identifier && (
+              <ThemedText style={styles.debugText}>Week: {chore.week_identifier}</ThemedText>
+            )}
+            {chore.generation_batch_id && (
+              <ThemedText style={styles.debugText}>Batch: {chore.generation_batch_id}</ThemedText>
+            )}
+            {chore.assignment_group && (
+              <ThemedText style={styles.debugText}>Group: {chore.assignment_group}</ThemedText>
+            )}
+          </View>
         </View>
         <View style={styles.choreRewards}>
           <View style={styles.pointsReward}>
@@ -876,5 +935,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#7f8c8d',
     textAlign: 'center',
+  },
+  debugInfo: {
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#e9ecef',
+  },
+  debugText: {
+    fontSize: 10,
+    color: '#6c757d',
+    fontFamily: 'monospace',
+    marginBottom: 2,
   },
 });

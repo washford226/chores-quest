@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useAuthStore, useUserStore } from '../../lib/store';
@@ -157,19 +157,33 @@ export default function ParentSignUpScreen() {
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ThemedView style={styles.container}>
-          <ThemedView style={styles.form}>
-            <View style={styles.iconContainer}>
-              <ThemedText style={styles.icon}>🏰</ThemedText>
-            </View>
-            
-            <ThemedText style={styles.title}>
-              Create Your Household
-            </ThemedText>
-            <ThemedText style={styles.subtitle}>
-              Start your family's adventure together
-            </ThemedText>
+      <ThemedView style={styles.container}>
+        {/* Back Button */}
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+        >
+          <ThemedText style={styles.backButtonText}>← Back</ThemedText>
+        </TouchableOpacity>
+
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <ScrollView 
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <ThemedView style={styles.form}>
+              <View style={styles.iconContainer}>
+                <ThemedText style={styles.icon}>🏰</ThemedText>
+              </View>
+              
+              <ThemedText style={styles.title}>
+                Create Your Household
+              </ThemedText>
+              <ThemedText style={styles.subtitle}>
+                Start your family's adventure together
+              </ThemedText>
 
             <View style={styles.inputContainer}>
               <ThemedText style={styles.inputLabel}>Your Name</ThemedText>
@@ -271,19 +285,11 @@ export default function ParentSignUpScreen() {
                   Already have a household? Sign In
                 </ThemedText>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.linkButton}
-                onPress={() => router.back()}
-              >
-                <ThemedText style={styles.linkText}>
-                  ← Back to Profile Selector
-                </ThemedText>
-              </TouchableOpacity>
             </View>
-          </ThemedView>
-        </ThemedView>
-      </TouchableWithoutFeedback>
+            </ThemedView>
+          </ScrollView>
+        </TouchableWithoutFeedback>
+      </ThemedView>
     </KeyboardAvoidingView>
   );
 }
@@ -291,9 +297,29 @@ export default function ParentSignUpScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    padding: 20,
     backgroundColor: '#f5f5f5',
+  },
+  backButton: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 50 : 20,
+    left: 20,
+    zIndex: 1,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  backButtonText: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: Platform.OS === 'ios' ? 100 : 80,
+    paddingHorizontal: 20,
+    paddingBottom: 40,
   },
   form: {
     backgroundColor: 'white',

@@ -33,6 +33,7 @@ interface UserState {
   setHouseholdProfiles: (profiles: Profile[]) => void; // Updated parameter type
   setActiveProfile: (profile: Profile) => void; // Updated parameter type
   setCurrentHousehold: (householdId: string) => void;
+  clearUserData: () => void; // Add clear function
 }
 
 export const useUserStore = create<UserState>()(
@@ -47,6 +48,8 @@ export const useUserStore = create<UserState>()(
         set({ activeProfile: profile, currentHouseholdId: profile.household_id }),
       setCurrentHousehold: (householdId: string) => 
         set({ currentHouseholdId: householdId }),
+      clearUserData: () => 
+        set({ householdProfiles: [], activeProfile: undefined, currentHouseholdId: undefined }),
     }),
     {
       name: 'user-store',

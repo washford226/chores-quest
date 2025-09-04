@@ -46,15 +46,14 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="chart.bar.fill" color={color} />,
         }}
       />
-      {canManageChores && (
-        <Tabs.Screen
-          name="guild-master"
-          options={{
-            title: 'Guild Master',
-            tabBarIcon: ({ color }) => <IconSymbol size={28} name="crown.fill" color={color} />,
-          }}
-        />
-      )}
+      <Tabs.Screen
+        name="guild-master"
+        options={{
+          title: 'Guild Master',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="crown.fill" color={color} />,
+          href: canManageChores ? '/guild-master' : null,
+        }}
+      />
       <Tabs.Screen
         name="profile"
         options={{

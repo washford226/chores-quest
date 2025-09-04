@@ -32,7 +32,6 @@ export default function WelcomeScreen() {
         <View style={styles.features}>
           <ThemedText style={styles.feature}>✨ RPG-style progression system</ThemedText>
           <ThemedText style={styles.feature}>👨‍👩‍👧‍👦 Family household management</ThemedText>
-          <ThemedText style={styles.feature}>📸 Photo verification for chores</ThemedText>
           <ThemedText style={styles.feature}>🏆 Rewards and unlockables</ThemedText>
           <ThemedText style={styles.feature}>📊 Progress tracking and statistics</ThemedText>
         </View>

@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { useUserStore } from '../../lib/store';
+import { useAuthStore, useUserStore } from '../../lib/store';
 import { Profile, supabase } from '../../lib/supabase';
 
 export default function ProfileSelectorScreen() {
@@ -12,6 +12,8 @@ export default function ProfileSelectorScreen() {
   const [loading, setLoading] = useState(true);
   const setActiveProfile = useUserStore(state => state.setActiveProfile);
   const currentHouseholdId = useUserStore(state => state.currentHouseholdId);
+  const clearUserData = useUserStore(state => state.clearUserData);
+  const setAuthenticated = useAuthStore(state => state.setAuthenticated);
   
   // Use current household name or fallback
   const householdName = 'Your Household'; // TODO: Load household name if needed
@@ -19,6 +21,15 @@ export default function ProfileSelectorScreen() {
   useEffect(() => {
     loadHouseholdProfiles();
   }, [currentHouseholdId]);
+
+  // Reload profiles when screen comes into focus (e.g., after adding/editing profiles)
+  useFocusEffect(
+    useCallback(() => {
+      if (!loading) {
+        loadHouseholdProfiles();
+      }
+    }, [loading, currentHouseholdId])
+  );
 
   const loadHouseholdProfiles = async () => {
     if (!currentHouseholdId) {
@@ -124,6 +135,41 @@ export default function ProfileSelectorScreen() {
     );
   };
 
+  const handleSignOut = async () => {
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await supabase.auth.signOut();
+              clearUserData();
+              setAuthenticated(false);
+              router.replace('/auth/index' as any);
+            } catch (error) {
+              console.error('Error signing out:', error);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  if (loading) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#34C759" />
+          <ThemedText style={styles.loadingText}>Loading profiles...</ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
+
   return (
     <ThemedView style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -190,10 +236,17 @@ export default function ProfileSelectorScreen() {
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={styles.parentSignInButton} 
-            onPress={() => router.push('/auth/parent-signin' as any)}
+            style={styles.manageButton} 
+            onPress={() => router.push('/auth/household-settings' as any)}
           >
-            <ThemedText style={styles.parentSignInText}>Parent Sign In</ThemedText>
+            <ThemedText style={styles.manageButtonText}>⚙️ Manage Household</ThemedText>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.signOutButton} 
+            onPress={handleSignOut}
+          >
+            <ThemedText style={styles.signOutButtonText}>🚪 Sign Out</ThemedText>
           </TouchableOpacity>
         </View>
 
@@ -354,13 +407,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#2c3e50',
   },
-  parentSignInButton: {
+  manageButton: {
     backgroundColor: '#34C759',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
   },
-  parentSignInText: {
+  manageButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'white',
+  },
+  signOutButton: {
+    backgroundColor: '#FF6B6B',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+  },
+  signOutButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: 'white',

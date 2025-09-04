@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuthStore } from './store';
+import { useAuthStore, useUserStore } from './store';
 import type {
-    Chore,
-    Unlockable
+  Chore,
+  Unlockable
 } from './supabase';
 import { supabase } from './supabase';
 
@@ -134,15 +134,17 @@ export const useHouseholdChores = (householdId?: string) => {
 
 export const useCreateChore = () => {
   const queryClient = useQueryClient();
-  const { userId } = useAuthStore();
+  const { activeProfile } = useUserStore();
   
   return useMutation({
     mutationFn: async (chore: Omit<Chore, 'id' | 'created_at' | 'created_by'>) => {
+      if (!activeProfile) throw new Error('No active profile selected');
+      
       const { data, error } = await supabase
         .from('chores')
         .insert({
           ...chore,
-          created_by: userId,
+          created_by: activeProfile.id,
         })
         .select()
         .single();
@@ -156,12 +158,32 @@ export const useCreateChore = () => {
   });
 };
 
+export const useDeleteChore = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async ({ choreId, householdId }: { choreId: string; householdId: string }) => {
+      const { error } = await supabase
+        .from('chores')
+        .delete()
+        .eq('id', choreId);
+      
+      if (error) throw error;
+      return { choreId, householdId };
+    },
+    onSuccess: (data) => {
+      // Invalidate household chores to refresh the list
+      queryClient.invalidateQueries({ queryKey: ['household-chores', data.householdId] });
+    },
+  });
+};
+
 // Chore instance hooks
-export const useMyChoreInstances = (userId?: string) => {
+export const useMyChoreInstances = (profileId?: string) => {
   return useQuery({
-    queryKey: ['my-chore-instances', userId],
+    queryKey: ['my-chore-instances', profileId],
     queryFn: async () => {
-      if (!userId) return [];
+      if (!profileId) return [];
       
       const { data, error } = await supabase
         .from('chore_instances')
@@ -169,20 +191,52 @@ export const useMyChoreInstances = (userId?: string) => {
           *,
           chores (title, description, point_value)
         `)
-        .eq('assigned_to', userId)
+        .eq('assigned_to', profileId)
         .gte('due_date', new Date().toISOString().split('T')[0])
         .order('due_date');
       
       if (error) throw error;
       return data;
     },
-    enabled: !!userId,
+    enabled: !!profileId,
+  });
+};
+
+export const useHouseholdChoreInstances = (householdId?: string, date?: string) => {
+  return useQuery({
+    queryKey: ['household-chore-instances', householdId, date],
+    queryFn: async () => {
+      if (!householdId) return [];
+      
+      const targetDate = date || new Date().toISOString().split('T')[0];
+      const nextDay = new Date(targetDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      
+      const { data, error } = await supabase
+        .from('chore_instances')
+        .select(`
+          *,
+          chores (title, description, point_value, chore_type),
+          assigned_to_profile:profiles!assigned_to (id, display_name),
+          completed_by_profile:profiles!completed_by (id, display_name)
+        `)
+        .eq('household_id', householdId)
+        .gte('due_date', targetDate)
+        .lt('due_date', nextDay.toISOString().split('T')[0])
+        .order('due_date')
+        .order('status', { ascending: false }); // Show pending first
+      
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!householdId,
   });
 };
 
 export const useCompleteChore = () => {
   const queryClient = useQueryClient();
   const { userId } = useAuthStore();
+  const { activeProfile } = useUserStore();
   
   return useMutation({
     mutationFn: async ({
@@ -194,7 +248,7 @@ export const useCompleteChore = () => {
       notes?: string;
       photo_url?: string;
     }) => {
-      if (!userId) throw new Error('Not authenticated');
+      if (!userId || !activeProfile?.id) throw new Error('Not authenticated or no active profile');
       
       // Get the chore instance details
       const { data: instance, error: instanceError } = await supabase
@@ -205,25 +259,14 @@ export const useCompleteChore = () => {
       
       if (instanceError) throw instanceError;
       
-      // Create completion record
-      const { data: completion, error: completionError } = await supabase
-        .from('chore_completions')
-        .insert({
-          instance_id: instanceId,
-          completed_by: userId,
-          xp_awarded: 10, // Fixed XP per chore
-          points_awarded: instance.chores?.point_value || 0,
-        })
-        .select()
-        .single();
-      
-      if (completionError) throw completionError;
-      
-      // Update instance status
+      // Update the chore instance status and completion details
       const { error: updateError } = await supabase
         .from('chore_instances')
         .update({ 
-          status: 'submitted',
+          status: 'completed',
+          completed_at: new Date().toISOString(),
+          completed_by: activeProfile.id,
+          points_awarded: instance.chores?.point_value || 0,
           notes,
           photo_url,
         })
@@ -236,7 +279,6 @@ export const useCompleteChore = () => {
         .from('xp_transactions')
         .insert({
           user_id: userId,
-          completion_id: completion.id,
           xp_amount: 10,
           reason: 'chore_completion',
         });
@@ -249,7 +291,6 @@ export const useCompleteChore = () => {
           .from('point_transactions')
           .insert({
             user_id: userId,
-            completion_id: completion.id,
             points_amount: instance.chores.point_value,
             reason: 'chore_completion',
           });
@@ -257,10 +298,11 @@ export const useCompleteChore = () => {
         if (pointError) throw pointError;
       }
       
-      return completion;
+      return { instance, points_awarded: instance.chores?.point_value || 0 };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-chore-instances'] });
+      queryClient.invalidateQueries({ queryKey: ['household-chore-instances'] });
       queryClient.invalidateQueries({ queryKey: ['user-xp'] });
       queryClient.invalidateQueries({ queryKey: ['user-points'] });
     },

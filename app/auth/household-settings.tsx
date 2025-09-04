@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Platform, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useUserStore } from '../../lib/store';
@@ -33,12 +33,21 @@ export default function HouseholdSettingsScreen() {
     loadHouseholdData();
   }, []);
 
+  // Reload data when screen comes into focus (e.g., after adding a kid)
+  useFocusEffect(
+    useCallback(() => {
+      if (!loading) {
+        loadHouseholdData();
+      }
+    }, [loading])
+  );
+
   const loadHouseholdData = async () => {
     try {
       // Get current household ID from auth state
       if (!currentHouseholdId) {
         Alert.alert('Error', 'No household found. Please sign in again.');
-        router.replace('/auth/profile-selector');
+        router.replace('auth/profile-selector' as any);
         return;
       }
 
@@ -84,11 +93,11 @@ export default function HouseholdSettingsScreen() {
 
   const handleAddKidProfile = () => {
     if (!household) return;
-    router.push(`/auth/add-edit-kid-profile?householdId=${household.id}` as any);
+    router.push(`auth/add-edit-kid-profile?householdId=${household.id}` as any);
   };
 
   const handleEditProfile = (profile: Profile) => {
-    router.push(`/auth/add-edit-kid-profile?editProfileId=${profile.id}` as any);
+    router.push(`auth/add-edit-kid-profile?editProfileId=${profile.id}` as any);
   };
 
   const handleDeleteProfile = (profile: Profile) => {
@@ -130,6 +139,14 @@ export default function HouseholdSettingsScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.back()}
+      >
+        <ThemedText style={styles.backButtonText}>← Back</ThemedText>
+      </TouchableOpacity>
+
       <ScrollView style={styles.scrollView}>
         {/* Household Info */}
         {household && (
@@ -231,9 +248,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8f9fa',
   },
+  backButton: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 50 : 20,
+    left: 20,
+    zIndex: 1,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  backButtonText: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '600',
+  },
   scrollView: {
     flex: 1,
     padding: 20,
+    paddingTop: Platform.OS === 'ios' ? 100 : 80,
   },
   loadingText: {
     textAlign: 'center',
