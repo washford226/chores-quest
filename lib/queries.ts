@@ -189,7 +189,7 @@ export const useMyChoreInstances = (profileId?: string) => {
         .from('chore_instances')
         .select(`
           *,
-          chores (title, description, point_value)
+          chores (title, description, point_value, assignment_strategy, chore_type, weight)
         `)
         .eq('assigned_to', profileId)
         .gte('due_date', new Date().toISOString().split('T')[0])
@@ -216,7 +216,7 @@ export const useHouseholdChoreInstances = (householdId?: string, date?: string) 
         .from('chore_instances')
         .select(`
           *,
-          chores (title, description, point_value, chore_type),
+          chores (title, description, point_value, chore_type, assignment_strategy, weight),
           assigned_to_profile:profiles!assigned_to (id, display_name),
           completed_by_profile:profiles!completed_by (id, display_name)
         `)
@@ -227,6 +227,85 @@ export const useHouseholdChoreInstances = (householdId?: string, date?: string) 
         .order('status', { ascending: false }); // Show pending first
       
       if (error) throw error;
+      return data;
+    },
+    enabled: !!householdId,
+  });
+};
+
+export const useHouseholdWeeklyChoreInstances = (householdId?: string, startDate?: string, endDate?: string) => {
+  return useQuery({
+    queryKey: ['household-weekly-chore-instances', householdId, startDate, endDate],
+    queryFn: async () => {
+      if (!householdId || !startDate || !endDate) return [];
+      
+      const { data, error } = await supabase
+        .from('chore_instances')
+        .select(`
+          *,
+          chores (title, description, point_value, chore_type, weight),
+          assigned_to_profile:profiles!assigned_to (id, display_name),
+          completed_by_profile:profiles!completed_by (id, display_name)
+        `)
+        .eq('household_id', householdId)
+        .gte('due_date', startDate)
+        .lte('due_date', endDate + 'T23:59:59.999Z') // Include the full end date
+        .order('due_date')
+        .order('status', { ascending: false }); // Show pending first
+      
+      if (error) throw error;
+      console.log('Weekly chore instances query result:', data);
+      return data;
+    },
+    enabled: !!householdId && !!startDate && !!endDate,
+  });
+};
+
+// Helper function to get current week identifier in ISO format (YYYY-WNN)
+export const getCurrentWeekIdentifier = () => {
+  const now = new Date();
+  
+  // Calculate ISO week number
+  const target = new Date(now.valueOf());
+  const dayNumber = (now.getDay() + 6) % 7;
+  target.setDate(target.getDate() - dayNumber + 3);
+  const firstThursday = target.getTime();
+  target.setMonth(0, 1);
+  if (target.getDay() !== 4) {
+    target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
+  }
+  const weekNumber = 1 + Math.ceil((firstThursday - target.getTime()) / 604800000);
+  const year = now.getFullYear();
+  const weekId = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+  
+  return weekId;
+};
+
+export const useCurrentWeekChoreInstances = (householdId?: string) => {
+  const currentWeekId = getCurrentWeekIdentifier();
+  
+  return useQuery({
+    queryKey: ['current-week-chore-instances', householdId, currentWeekId],
+    queryFn: async () => {
+      if (!householdId) return [];
+      
+      console.log('Querying for week identifier:', currentWeekId);
+      
+      const { data, error } = await supabase
+        .from('chore_instances')
+        .select(`
+          *,
+          chores (title, description, point_value, chore_type, assignment_strategy, weight),
+          assigned_to_profile:profiles!assigned_to (id, display_name),
+          completed_by_profile:profiles!completed_by (id, display_name)
+        `)
+        .eq('household_id', householdId)
+        .eq('week_identifier', currentWeekId)
+        .order('due_date')
+        .order('status', { ascending: false }); // Show pending first
+      
+      if (error) throw error;
+      console.log('Weekly chores for week', currentWeekId, ':', data);
       return data;
     },
     enabled: !!householdId,
@@ -274,42 +353,24 @@ export const useCompleteChore = () => {
       
       if (updateError) throw updateError;
       
-      // Add XP transaction
-      const { error: xpError } = await supabase
-        .from('xp_transactions')
-        .insert({
-          user_id: userId,
-          xp_amount: 10,
-          reason: 'chore_completion',
-        });
-      
-      if (xpError) throw xpError;
-      
-      // Add point transaction if chore has points
-      if (instance.chores?.point_value > 0) {
-        const { error: pointError } = await supabase
-          .from('point_transactions')
-          .insert({
-            user_id: userId,
-            points_amount: instance.chores.point_value,
-            reason: 'chore_completion',
-          });
-        
-        if (pointError) throw pointError;
-      }
+      // Note: XP and point transaction systems not implemented yet
+      // For now, we just track points_awarded in the chore_instances table
       
       return { instance, points_awarded: instance.chores?.point_value || 0 };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-chore-instances'] });
       queryClient.invalidateQueries({ queryKey: ['household-chore-instances'] });
-      queryClient.invalidateQueries({ queryKey: ['user-xp'] });
-      queryClient.invalidateQueries({ queryKey: ['user-points'] });
+      queryClient.invalidateQueries({ queryKey: ['current-week-chore-instances'] });
+      // Note: Removed XP and points query invalidation until those systems are implemented
     },
   });
 };
 
-// XP and Points hooks
+// XP and Points hooks - Currently disabled until database tables are created
+// TODO: Implement xp_transactions and point_transactions tables, plus RPC functions
+
+/* 
 export const useUserXP = (userId?: string) => {
   return useQuery({
     queryKey: ['user-xp', userId],
@@ -361,6 +422,7 @@ export const useUserPoints = (userId?: string) => {
     enabled: !!userId,
   });
 };
+*/
 
 // Unlockables hooks
 export const useUnlockables = () => {

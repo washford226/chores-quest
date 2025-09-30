@@ -63,27 +63,33 @@ export default function ParentSignInScreen() {
     <KeyboardAvoidingView 
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      className="flex-1 justify-center p-5 bg-gradient-to-br from-indigo-50 via-purple-50 to-blue-100"
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ThemedView style={styles.container}>
-          <ThemedView style={styles.form}>
-            <View style={styles.iconContainer}>
-              <ThemedText style={styles.icon}>👨‍👩‍👧‍👦</ThemedText>
+        <ThemedView style={styles.container} className="flex-1 justify-center">
+          <ThemedView style={styles.form} className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
+            <View style={styles.iconContainer} className="items-center mb-6">
+              <View className="w-24 h-24 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-full items-center justify-center shadow-lg">
+                <ThemedText style={styles.icon} className="text-5xl">👨‍👩‍👧‍👦</ThemedText>
+              </View>
             </View>
             
-            <ThemedText style={styles.title}>
-              Parent Sign In
+            <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
+              🔐 Parent Sign In
             </ThemedText>
-            <ThemedText style={styles.subtitle}>
-              Sign in to access your household
+            <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
+              Welcome back! Sign in to access your household management
             </ThemedText>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Email Address</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                📧 Email Address
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-indigo-400 focus:bg-white transition-colors"
                 placeholder="Enter your email address"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -92,12 +98,15 @@ export default function ParentSignInScreen() {
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Password</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                🔒 Password
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-indigo-400 focus:bg-white transition-colors"
                 placeholder="Enter your password"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -107,29 +116,36 @@ export default function ParentSignInScreen() {
 
             <TouchableOpacity
               style={[styles.button, loading && styles.buttonDisabled]}
+              className={`p-5 rounded-2xl mb-6 shadow-lg active:scale-95 transition-all ${
+                loading 
+                  ? 'bg-gray-400' 
+                  : 'bg-gradient-to-r from-indigo-600 to-purple-600'
+              }`}
               onPress={handleSignIn}
               disabled={loading}
             >
-              <ThemedText style={styles.buttonText}>
-                {loading ? 'Signing In...' : 'Sign In'}
+              <ThemedText style={styles.buttonText} className="text-white text-center text-lg font-bold">
+                {loading ? '🔄 Signing In...' : '🚪 Sign In'}
               </ThemedText>
             </TouchableOpacity>
 
-            <View style={styles.linkContainer}>
+            <View style={styles.linkContainer} className="items-center space-y-4">
               <TouchableOpacity
                 style={styles.linkButton}
+                className="items-center p-4 rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 shadow-sm active:scale-95 transition-transform w-full"
                 onPress={() => router.push('/auth/parent-signup' as any)}
               >
-                <ThemedText style={styles.linkText}>
-                  Need to create a household? Sign Up
+                <ThemedText style={styles.linkText} className="text-green-700 text-base font-semibold text-center">
+                  🏠 Need to create a household? Sign Up
                 </ThemedText>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.linkButton}
+                className="items-center p-3 rounded-xl bg-gray-50 border border-gray-200 shadow-sm active:scale-95 transition-transform"
                 onPress={() => router.back()}
               >
-                <ThemedText style={styles.linkText}>
+                <ThemedText style={styles.linkText} className="text-gray-600 text-base font-medium">
                   ← Back to Profile Selector
                 </ThemedText>
               </TouchableOpacity>

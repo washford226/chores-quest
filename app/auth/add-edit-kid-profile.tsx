@@ -107,24 +107,28 @@ export default function AddEditKidProfileScreen() {
     <KeyboardAvoidingView 
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      className="flex-1 bg-gradient-to-br from-blue-50 to-indigo-100"
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-          <ThemedView style={styles.form}>
-            <ThemedText style={styles.title}>
-              {isEditing ? 'Edit Profile' : 'Create Kid Profile'}
+        <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} className="flex-1">
+          <ThemedView style={styles.form} className="bg-white rounded-3xl shadow-2xl border border-gray-100">
+            <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
+              {isEditing ? '✏️ Edit Profile' : '👨‍👩‍👧‍👦 Create Kid Profile'}
             </ThemedText>
-            <ThemedText style={styles.subtitle}>
+            <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
               {isEditing ? 'Update profile information' : 'Add a new family member to your household'}
             </ThemedText>
 
             {/* Name Input */}
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Name</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                👤 Name
+              </ThemedText>
               <TextInput
                 style={styles.textInput}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-blue-400 focus:bg-white transition-colors"
                 placeholder="Enter name (e.g., Alex, Emma)"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={formData.displayName}
                 onChangeText={(text) => setFormData(prev => ({ ...prev, displayName: text }))}
                 maxLength={30}
@@ -132,9 +136,11 @@ export default function AddEditKidProfileScreen() {
             </View>
 
             {/* Avatar Selection */}
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Choose an Avatar</ThemedText>
-              <View style={styles.avatarGrid}>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                🎭 Choose an Avatar
+              </ThemedText>
+              <View style={styles.avatarGrid} className="flex-row flex-wrap justify-between">
                 {AVATAR_OPTIONS.map((avatar, index) => (
                   <TouchableOpacity
                     key={index}
@@ -142,25 +148,35 @@ export default function AddEditKidProfileScreen() {
                       styles.avatarOption,
                       formData.avatar === avatar && styles.avatarSelected
                     ]}
+                    className={`w-[23%] aspect-square rounded-2xl justify-center items-center mb-3 border-3 transition-all ${
+                      formData.avatar === avatar 
+                        ? 'border-blue-400 bg-blue-50 shadow-lg transform scale-105' 
+                        : 'border-gray-200 bg-gray-50 hover:bg-gray-100'
+                    }`}
                     onPress={() => handleAvatarSelect(avatar)}
                   >
-                    <ThemedText style={styles.avatarEmoji}>{avatar}</ThemedText>
+                    <ThemedText style={styles.avatarEmoji} className="text-4xl">
+                      {avatar}
+                    </ThemedText>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
 
             {/* Optional PIN */}
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>PIN (Optional)</ThemedText>
-              <ThemedText style={styles.inputHelper}>
-                Set a 4-digit PIN if this child wants extra security
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-2">
+                🔒 PIN (Optional)
               </ThemedText>
-              <View style={styles.pinContainer}>
+              <ThemedText style={styles.inputHelper} className="text-sm text-gray-500 mb-4 leading-5">
+                Set a 4-digit PIN if this child wants extra security for their profile
+              </ThemedText>
+              <View style={styles.pinContainer} className="flex-row justify-between">
                 <TextInput
                   style={styles.pinInput}
+                  className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg text-center font-mono focus:border-blue-400 focus:bg-white w-[48%]"
                   placeholder="PIN"
-                  placeholderTextColor="#999"
+                  placeholderTextColor="#9CA3AF"
                   value={formData.pin}
                   onChangeText={(text) => setFormData(prev => ({ ...prev, pin: text.replace(/[^0-9]/g, '').substring(0, 4) }))}
                   keyboardType="numeric"
@@ -169,8 +185,9 @@ export default function AddEditKidProfileScreen() {
                 />
                 <TextInput
                   style={styles.pinInput}
+                  className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg text-center font-mono focus:border-blue-400 focus:bg-white w-[48%]"
                   placeholder="Confirm"
-                  placeholderTextColor="#999"
+                  placeholderTextColor="#9CA3AF"
                   value={formData.pinConfirm}
                   onChangeText={(text) => setFormData(prev => ({ ...prev, pinConfirm: text.replace(/[^0-9]/g, '').substring(0, 4) }))}
                   keyboardType="numeric"
@@ -181,30 +198,46 @@ export default function AddEditKidProfileScreen() {
             </View>
 
             {/* Action Buttons */}
-            <View style={styles.buttonContainer}>
+            <View style={styles.buttonContainer} className="flex-row justify-between mt-4 mb-4">
               <TouchableOpacity
                 style={styles.cancelButton}
+                className="flex-1 mr-3 py-4 px-6 rounded-2xl border-2 border-gray-300 bg-gray-50 hover:bg-gray-100 transition-colors"
                 onPress={() => router.back()}
               >
-                <ThemedText style={styles.cancelButtonText}>Cancel</ThemedText>
+                <ThemedText style={styles.cancelButtonText} className="text-center text-lg font-semibold text-gray-600">
+                  ❌ Cancel
+                </ThemedText>
               </TouchableOpacity>
               
               <TouchableOpacity
                 style={[styles.saveButton, loading && styles.buttonDisabled]}
+                className={`flex-1 ml-3 py-4 px-6 rounded-2xl shadow-lg transition-all ${
+                  loading 
+                    ? 'bg-gray-400' 
+                    : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 active:scale-95'
+                }`}
                 onPress={handleSaveProfile}
                 disabled={loading}
               >
-                <ThemedText style={styles.saveButtonText}>
-                  {loading ? 'Saving...' : isEditing ? 'Update Profile' : 'Create Profile'}
+                <ThemedText style={styles.saveButtonText} className="text-center text-lg font-bold text-white">
+                  {loading ? '⏳ Saving...' : isEditing ? '✅ Update Profile' : '🎉 Create Profile'}
                 </ThemedText>
               </TouchableOpacity>
             </View>
 
             {!isEditing && (
-              <View style={styles.infoBox}>
-                <ThemedText style={styles.infoText}>
-                  💡 After creating this profile, {formData.displayName || 'they'} will be able to select it from the main profile screen to start their quests!
-                </ThemedText>
+              <View style={styles.infoBox} className="bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-green-400 rounded-2xl p-6 mt-6 shadow-sm">
+                <View className="flex-row items-start">
+                  <ThemedText className="text-2xl mr-3">💡</ThemedText>
+                  <View className="flex-1">
+                    <ThemedText className="text-green-800 font-semibold text-base mb-2">
+                      Great! You're almost done!
+                    </ThemedText>
+                    <ThemedText style={styles.infoText} className="text-green-700 text-sm leading-6">
+                      After creating this profile, <ThemedText className="font-semibold">{formData.displayName || 'they'}</ThemedText> will be able to select it from the main profile screen to start their quests and earn rewards!
+                    </ThemedText>
+                  </View>
+                </View>
               </View>
             )}
           </ThemedView>

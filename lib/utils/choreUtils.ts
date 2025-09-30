@@ -2,12 +2,30 @@
  * Chore creation utilities for generating quest instances
  */
 
+// Helper function to get current week identifier in ISO format (YYYY-WNN)
+function getCurrentWeekIdentifier(date: Date = new Date()): string {
+  const target = new Date(date.valueOf());
+  const dayNumber = (date.getDay() + 6) % 7;
+  target.setDate(target.getDate() - dayNumber + 3);
+  const firstThursday = target.getTime();
+  target.setMonth(0, 1);
+  if (target.getDay() !== 4) {
+    target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
+  }
+  const weekNumber = 1 + Math.ceil((firstThursday - target.getTime()) / 604800000);
+  const year = date.getFullYear();
+  const weekId = `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+  
+  return weekId;
+}
+
 export interface ChoreInstance {
   chore_id: string;
   household_id: string;
   due_date: string;
   assigned_to: string | null;
   status: 'pending' | 'completed' | 'overdue' | 'skipped';
+  week_identifier?: string; // For weekly chores, ISO week format (YYYY-WNN)
 }
 
 export interface ChoreTemplate {
@@ -48,7 +66,10 @@ export function generateCurrentWeekInstances(
   // Generate instances based on chore type
   if (chore.chore_type === 'daily') {
     // For daily chores, create instances for remaining days this week
-    const daysToGenerate = chore.daily_custom_days && chore.daily_days ? chore.daily_days : [1,2,3,4,5]; // Default Mon-Fri
+    // Use daily_days if provided and has length > 0, otherwise default to Mon-Fri
+    const daysToGenerate = (chore.daily_days && chore.daily_days.length > 0) 
+      ? chore.daily_days 
+      : [1,2,3,4,5]; // Default Mon-Fri
     
     // Special handling for Sunday: only create instance for today, don't create full week
     // This is because Edge Function handles next week starting Sunday midnight
@@ -115,7 +136,11 @@ export function generateCurrentWeekInstances(
             });
             continue; // Skip the single instance creation below
           }
-          // For auto-weight (smart) and group strategies, leave assigned_to as null for now
+          // For auto-weight (smart) assignment, create instances with null assigned_to
+          // The Edge Function will handle the actual assignment
+          if (assignmentType === 'auto-weight') {
+            assignedTo = null;
+          }
           
           instances.push({
             chore_id: chore.id,
@@ -128,34 +153,48 @@ export function generateCurrentWeekInstances(
       }
     }
   } else if (chore.chore_type === 'weekly') {
-    // For weekly chores, create one instance for this week (due on Friday)
-    const friday = new Date(weekStart);
-    friday.setDate(weekStart.getDate() + 4); // Friday
+    // For weekly chores, create one instance for this week (due on Sunday end of week)
+    const sunday = new Date(weekStart);
+    sunday.setDate(weekStart.getDate() + 6); // Sunday (end of week)
+    sunday.setHours(23, 59, 59, 999); // End of Sunday
     
-    if (friday >= new Date(today.toDateString())) {
-      let assignedTo = null;
-      if (assignmentType === 'single' && selectedMembers.length > 0) {
-        assignedTo = selectedMembers[0];
-      } else if (assignmentType === 'multiple-all' && selectedMembers.length > 0) {
-        // Create separate instances for each member
-        selectedMembers.forEach(memberId => {
-          instances.push({
-            chore_id: chore.id,
-            household_id: chore.household_id,
-            due_date: friday.toISOString(),
-            assigned_to: memberId,
-            status: 'pending'
-          });
-        });
-      } else {
+    // Get the week identifier for this week
+    const weekIdentifier = getCurrentWeekIdentifier(currentDate);
+    
+    // Always create instance for current week regardless of frequency setting
+    // The frequency (every/every_other/every_third) will be handled by Edge Function for future weeks
+    let assignedTo = null;
+    if (assignmentType === 'single' && selectedMembers.length > 0) {
+      assignedTo = selectedMembers[0];
+    }
+    
+    if (assignmentType === 'multiple-all' && selectedMembers.length > 0) {
+      // Create separate instances for each member
+      selectedMembers.forEach(memberId => {
         instances.push({
           chore_id: chore.id,
           household_id: chore.household_id,
-          due_date: friday.toISOString(),
-          assigned_to: assignedTo,
-          status: 'pending'
+          due_date: sunday.toISOString(),
+          assigned_to: memberId,
+          status: 'pending',
+          week_identifier: weekIdentifier
         });
+      });
+    } else {
+      // Create single instance (for single or auto-weight strategy)
+      // For auto-weight, assigned_to will be null and Edge Function will handle assignment
+      if (assignmentType === 'auto-weight') {
+        assignedTo = null;
       }
+      
+      instances.push({
+        chore_id: chore.id,
+        household_id: chore.household_id,
+        due_date: sunday.toISOString(),
+        assigned_to: assignedTo,
+        status: 'pending',
+        week_identifier: weekIdentifier
+      });
     }
   } else if (chore.chore_type === 'once') {
     // For 'once' chores, create one instance due tomorrow
@@ -176,6 +215,11 @@ export function generateCurrentWeekInstances(
         });
       });
     } else {
+      // For auto-weight, assigned_to will be null and Edge Function will handle assignment
+      if (assignmentType === 'auto-weight') {
+        assignedTo = null;
+      }
+      
       instances.push({
         chore_id: chore.id,
         household_id: chore.household_id,

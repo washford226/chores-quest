@@ -55,10 +55,23 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="pet"
+        options={{
+          title: 'Dragon Pet',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="flame.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Character',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.crop.circle.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="theme-settings"
+        options={{
+          href: null, // Hide from tab bar
         }}
       />
     </Tabs>

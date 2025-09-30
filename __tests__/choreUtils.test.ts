@@ -40,11 +40,11 @@ describe('Chore Creation Utils', () => {
       household_id: 'household-456',
       chore_type: 'daily',
       daily_custom_days: true,
-      daily_days: [1, 2, 3, 4, 5], // Monday to Friday
+      daily_days: [0, 1, 2, 3, 4, 5, 6], // All 7 days of the week
       title: 'Test Daily Chore'
     };
 
-    it('should create instances for remaining weekdays when created on Monday', () => {
+    it('should create instances from Monday through Saturday when created on Monday', () => {
       const monday = new Date('2025-09-01T10:00:00.000Z'); // Monday, September 1, 2025
       
       const instances = generateCurrentWeekInstances(
@@ -54,11 +54,11 @@ describe('Chore Creation Utils', () => {
         monday
       );
 
-      expect(instances).toHaveLength(5); // Mon, Tue, Wed, Thu, Fri
+      expect(instances).toHaveLength(6); // Mon, Tue, Wed, Thu, Fri, Sat
       
-      // Check dates
-      const dates = instances.map(i => new Date(i.due_date).getDay());
-      expect(dates).toEqual([1, 2, 3, 4, 5]); // Mon-Fri
+      // Check dates - should be Monday through Saturday (no Sunday since Edge Function handles it)
+      const dates = instances.map(i => new Date(i.due_date).getUTCDay()).sort();
+      expect(dates).toEqual([1, 2, 3, 4, 5, 6]); // Mon-Sat
       
       // All should be unassigned for auto-weight
       instances.forEach(instance => {
@@ -69,7 +69,7 @@ describe('Chore Creation Utils', () => {
       });
     });
 
-    it('should create instances for remaining days when created on Wednesday', () => {
+    it('should create instances from Wednesday through Saturday when created on Wednesday', () => {
       const wednesday = new Date('2025-09-03T10:00:00.000Z'); // Wednesday, September 3, 2025
       
       const instances = generateCurrentWeekInstances(
@@ -79,14 +79,14 @@ describe('Chore Creation Utils', () => {
         wednesday
       );
 
-      expect(instances).toHaveLength(3); // Wed, Thu, Fri
+      expect(instances).toHaveLength(4); // Wed, Thu, Fri, Sat
       
-      // Check dates - should be Wednesday, Thursday, Friday
-      const dates = instances.map(i => new Date(i.due_date).getDay());
-      expect(dates).toEqual([3, 4, 5]); // Wed-Fri
+      // Check dates - should be Wednesday through Saturday
+      const dates = instances.map(i => new Date(i.due_date).getUTCDay()).sort();
+      expect(dates).toEqual([3, 4, 5, 6]); // Wed-Sat
     });
 
-    it('should create instance only for Friday when created on Friday', () => {
+    it('should create instances from Friday through Saturday when created on Friday', () => {
       const friday = new Date('2025-09-05T10:00:00.000Z'); // Friday, September 5, 2025
       
       const instances = generateCurrentWeekInstances(
@@ -96,48 +96,60 @@ describe('Chore Creation Utils', () => {
         friday
       );
 
-      expect(instances).toHaveLength(1); // Only Friday
-      expect(new Date(instances[0].due_date).getDay()).toBe(5); // Friday
+      expect(instances).toHaveLength(2); // Fri, Sat
+      const dates = instances.map(i => new Date(i.due_date).getUTCDay()).sort();
+      expect(dates).toEqual([5, 6]); // Fri-Sat
     });
 
-    it('should create instance for Saturday when chore includes Saturday', () => {
+    it('should create instance only for Saturday when created on Saturday', () => {
       const saturday = new Date('2025-09-06T10:00:00.000Z'); // Saturday, September 6, 2025
-      const weekendChore = {
-        ...mockChore,
-        daily_days: [6] // Saturday only
-      };
       
       const instances = generateCurrentWeekInstances(
-        weekendChore,
+        mockChore,
         'auto-weight',
         [],
         saturday
       );
 
       expect(instances).toHaveLength(1); // Only Saturday
-      expect(new Date(instances[0].due_date).getDay()).toBe(6); // Saturday
+      expect(new Date(instances[0].due_date).getUTCDay()).toBe(6); // Saturday
     });
 
-    it('should create instance for Sunday when created on Sunday and chore includes Sunday', () => {
+    it('should create instance only for current Sunday when created on Sunday', () => {
       const sunday = new Date('2025-08-31T10:00:00.000Z'); // Sunday, August 31, 2025
-      const sundayChore = {
-        ...mockChore,
-        daily_days: [0, 1, 2, 3, 4, 5, 6] // All days including Sunday
-      };
       
       const instances = generateCurrentWeekInstances(
-        sundayChore,
+        mockChore,
         'auto-weight',
         [],
         sunday
       );
 
-      expect(instances).toHaveLength(1); // Only Sunday (today)
-      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Sunday
+      expect(instances).toHaveLength(1); // Only current Sunday
+      expect(new Date(instances[0].due_date).getUTCDay()).toBe(0); // Sunday
+    });
+
+    it('should respect custom day selection when daily_custom_days is true', () => {
+      const monday = new Date('2025-09-01T10:00:00.000Z');
+      const weekdaysOnlyChore = {
+        ...mockChore,
+        daily_days: [1, 2, 3, 4, 5] // Monday to Friday only
+      };
+      
+      const instances = generateCurrentWeekInstances(
+        weekdaysOnlyChore,
+        'auto-weight',
+        [],
+        monday
+      );
+
+      expect(instances).toHaveLength(5); // Mon, Tue, Wed, Thu, Fri (no Sat for weekdays-only)
+      const dates = instances.map(i => new Date(i.due_date).getUTCDay()).sort();
+      expect(dates).toEqual([1, 2, 3, 4, 5]); // Mon-Fri only
     });
 
     it('should use default weekdays when daily_custom_days is false', () => {
-      const monday = new Date('2025-09-01T10:00:00.000Z');
+      const tuesday = new Date('2025-09-02T10:00:00.000Z');
       const defaultChore = {
         ...mockChore,
         daily_custom_days: false,
@@ -148,15 +160,15 @@ describe('Chore Creation Utils', () => {
         defaultChore,
         'auto-weight',
         [],
-        monday
+        tuesday
       );
 
-      expect(instances).toHaveLength(5); // Default Mon-Fri
-      const dates = instances.map(i => new Date(i.due_date).getDay());
-      expect(dates).toEqual([1, 2, 3, 4, 5]);
+      expect(instances).toHaveLength(4); // Tue, Wed, Thu, Fri (default Mon-Fri, starting from Tue)
+      const dates = instances.map(i => new Date(i.due_date).getUTCDay()).sort();
+      expect(dates).toEqual([2, 3, 4, 5]); // Tue-Fri
     });
 
-    it('should create instances for remaining days when created late at night', () => {
+    it('should create instances from current day through Saturday when created late at night', () => {
       // Test creating a chore at 11:59 PM on Wednesday to ensure it doesn't skip into next day
       const lateWednesday = new Date('2025-09-03T23:59:00.000Z'); // Wednesday night, September 3, 2025
       
@@ -167,12 +179,12 @@ describe('Chore Creation Utils', () => {
         lateWednesday
       );
 
-      expect(instances).toHaveLength(3); // Wed, Thu, Fri
-      const dates = instances.map(i => new Date(i.due_date).getDay()).sort();
-      expect(dates).toEqual([3, 4, 5]); // Wednesday through Friday
+      expect(instances).toHaveLength(4); // Wed, Thu, Fri, Sat
+      const dates = instances.map(i => new Date(i.due_date).getUTCDay()).sort();
+      expect(dates).toEqual([3, 4, 5, 6]); // Wednesday through Saturday
       
       // Verify we didn't accidentally skip Wednesday due to late hour
-      const wednesdayInstance = instances.find(i => new Date(i.due_date).getDay() === 3);
+      const wednesdayInstance = instances.find(i => new Date(i.due_date).getUTCDay() === 3);
       expect(wednesdayInstance).toBeDefined();
     });
   });
@@ -188,7 +200,7 @@ describe('Chore Creation Utils', () => {
       title: 'All Days Chore'
     };
 
-    it('should generate Sunday through Saturday when created on Sunday', () => {
+    it('should generate only Sunday when created on Sunday (Edge Function handles next week)', () => {
       const sunday = new Date('2025-08-31T10:00:00.000Z'); // Sunday, August 31, 2025
       
       const instances = generateCurrentWeekInstances(
@@ -201,7 +213,7 @@ describe('Chore Creation Utils', () => {
       // Should only create Sunday instance (today), not the whole week
       // Because Edge Function will handle next week starting Sunday midnight
       expect(instances).toHaveLength(1);
-      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Sunday only
+      expect(new Date(instances[0].due_date).getUTCDay()).toBe(0); // Sunday only
     });
 
     it('should generate Monday through Saturday when created on Monday', () => {
@@ -436,7 +448,7 @@ describe('Chore Creation Utils', () => {
       );
 
       expect(instances).toHaveLength(1);
-      expect(new Date(instances[0].due_date).getDay()).toBe(5); // Friday
+      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Sunday (end of week)
       expect(instances[0].assigned_to).toBeNull();
     });
 
@@ -451,10 +463,10 @@ describe('Chore Creation Utils', () => {
       );
 
       expect(instances).toHaveLength(1);
-      expect(new Date(instances[0].due_date).getDay()).toBe(5); // Friday
+      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Sunday (end of week)
     });
 
-    it('should not create instances when created on Saturday', () => {
+    it('should create instances when created on Saturday', () => {
       const saturday = new Date('2025-09-06T10:00:00.000Z'); // Saturday, September 6, 2025
       
       const instances = generateCurrentWeekInstances(
@@ -464,12 +476,12 @@ describe('Chore Creation Utils', () => {
         saturday
       );
 
-      expect(instances).toHaveLength(0); // Friday has passed
+      expect(instances).toHaveLength(1); // Always create instance for current week
+      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Due on Sunday (end of week)
     });
 
-    it('should not create instances when created on Sunday (Edge Function handles next week)', () => {
-      // When created on Sunday, the Edge Function should handle next week's generation
-      // so no instances should be created for weekly chores
+    it('should create instances when created on Sunday (current week)', () => {
+      // When created on Sunday, should still create instance for current week ending that day
       const sunday = new Date('2025-09-07T10:00:00.000Z'); // Sunday, September 7, 2025
       
       const instances = generateCurrentWeekInstances(
@@ -479,8 +491,39 @@ describe('Chore Creation Utils', () => {
         sunday
       );
 
-      expect(instances).toHaveLength(0); // No instances should be created
-      // The Edge Function running at Sunday midnight will handle next week's generation
+      expect(instances).toHaveLength(1); // Create instance for current week
+      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Due on Sunday (end of week)
+    });
+
+    it('should create instances when created on Thursday', () => {
+      const thursday = new Date('2025-09-04T10:00:00.000Z'); // Thursday, September 4, 2025 (today)
+      
+      const instances = generateCurrentWeekInstances(
+        mockWeeklyChore,
+        'auto-weight',
+        [],
+        thursday
+      );
+
+      expect(instances).toHaveLength(1); // Create instance for current week
+      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Due on Sunday (end of week)
+      expect(instances[0].assigned_to).toBeNull(); // Auto-weight strategy leaves unassigned
+    });
+
+    it('should create instances with single assignment strategy', () => {
+      const thursday = new Date('2025-09-04T10:00:00.000Z'); // Thursday, September 4, 2025
+      const selectedMembers = ['member-123'];
+      
+      const instances = generateCurrentWeekInstances(
+        mockWeeklyChore,
+        'single',
+        selectedMembers,
+        thursday
+      );
+
+      expect(instances).toHaveLength(1); // Create instance for current week
+      expect(new Date(instances[0].due_date).getDay()).toBe(0); // Due on Sunday (end of week)
+      expect(instances[0].assigned_to).toBe('member-123'); // Single strategy assigns to selected member
     });
   });
 

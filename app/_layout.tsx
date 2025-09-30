@@ -5,15 +5,52 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
+
 import { useAuthStore, useUserStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 
+import { FontProvider } from '@/contexts/FontContext';
+import { ThemeProvider as ChoresQuestThemeProvider } from '@/contexts/ThemeContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [loaded] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    // Space Mono (existing)
+    'SpaceMono': require('../assets/fonts/SpaceMono-Regular.ttf'),
+    
+    // Roboto family
+    'Roboto-Regular': require('../assets/fonts/Roboto-Regular.ttf'),
+    'Roboto-Medium': require('../assets/fonts/Roboto-Medium.ttf'),
+    'Roboto-SemiBold': require('../assets/fonts/Roboto-SemiBold.ttf'),
+    'Roboto-Bold': require('../assets/fonts/Roboto-Bold.ttf'),
+    
+    // Open Sans family
+    'OpenSans-Regular': require('../assets/fonts/OpenSans-Regular.ttf'),
+    'OpenSans-Medium': require('../assets/fonts/OpenSans-Medium.ttf'),
+    'OpenSans-SemiBold': require('../assets/fonts/OpenSans-SemiBold.ttf'),
+    'OpenSans-Bold': require('../assets/fonts/OpenSans-Bold.ttf'),
+    
+    // Lato family
+    'Lato-Regular': require('../assets/fonts/Lato-Regular.ttf'),
+    'Lato-Bold': require('../assets/fonts/Lato-Bold.ttf'),
+    
+    // Nunito family
+    'Nunito-Regular': require('../assets/fonts/Nunito-Regular.ttf'),
+    'Nunito-Medium': require('../assets/fonts/Nunito-Medium.ttf'),
+    'Nunito-SemiBold': require('../assets/fonts/Nunito-SemiBold.ttf'),
+    'Nunito-Bold': require('../assets/fonts/Nunito-Bold.ttf'),
+    
+    // Dancing Script family (elegant script font)
+    'DancingScript-Regular': require('../assets/fonts/DancingScript-Regular.ttf'),
+    'DancingScript-Medium': require('../assets/fonts/DancingScript-Medium.ttf'),
+    'DancingScript-SemiBold': require('../assets/fonts/DancingScript-SemiBold.ttf'),
+    'DancingScript-Bold': require('../assets/fonts/DancingScript-Bold.ttf'),
+    
+    // Specialty fonts
+    'MedievalSharp-Regular': require('../assets/fonts/MedievalSharp-Regular.ttf'),
+    'Metamorphous-Regular': require('../assets/fonts/Metamorphous-Regular.ttf'),
+    'Righteous-Regular': require('../assets/fonts/Righteous-Regular.ttf'),
   });
   
   // React Query client
@@ -61,16 +98,20 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack initialRouteName="index">
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="auth" options={{ headerShown: false }} />
-          <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-        <StatusBar style="auto" />
-      </ThemeProvider>
+      <ChoresQuestThemeProvider>
+        <FontProvider>
+          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <Stack initialRouteName="index">
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="auth" options={{ headerShown: false }} />
+              <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
+              <Stack.Screen name="+not-found" />
+            </Stack>
+            <StatusBar style="auto" />
+          </ThemeProvider>
+        </FontProvider>
+      </ChoresQuestThemeProvider>
     </QueryClientProvider>
   );
 }

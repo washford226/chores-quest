@@ -1,11 +1,14 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
+import { getFontFamily } from '@/constants/Fonts';
+import { useFontContext } from '@/contexts/FontContext';
 import { useThemeColor } from '@/hooks/useThemeColor';
 
 export type ThemedTextProps = TextProps & {
   lightColor?: string;
   darkColor?: string;
   type?: 'default' | 'title' | 'defaultSemiBold' | 'subtitle' | 'link';
+  fontWeight?: 'regular' | 'medium' | 'semiBold' | 'bold';
 };
 
 export function ThemedText({
@@ -13,14 +16,37 @@ export function ThemedText({
   lightColor,
   darkColor,
   type = 'default',
+  fontWeight,
   ...rest
 }: ThemedTextProps) {
   const color = useThemeColor({ light: lightColor, dark: darkColor }, 'text');
+  const { currentFont } = useFontContext();
+
+  // Determine font weight based on type or explicit prop
+  const determineFontWeight = () => {
+    if (fontWeight) return fontWeight;
+    
+    switch (type) {
+      case 'title':
+      case 'subtitle':
+        return 'bold';
+      case 'defaultSemiBold':
+        return 'semiBold';
+      default:
+        return 'regular';
+    }
+  };
+
+  const selectedFontWeight = determineFontWeight();
+  const fontFamily = getFontFamily(currentFont.id, selectedFontWeight);
 
   return (
     <Text
       style={[
-        { color },
+        { 
+          color,
+          fontFamily: currentFont.id !== 'system' ? fontFamily : undefined,
+        },
         type === 'default' ? styles.default : undefined,
         type === 'title' ? styles.title : undefined,
         type === 'defaultSemiBold' ? styles.defaultSemiBold : undefined,

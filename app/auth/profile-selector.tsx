@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useAuthStore, useUserStore } from '../../lib/store';
@@ -67,7 +67,8 @@ export default function ProfileSelectorScreen() {
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'OK',
-            onPress: (pin) => {
+            onPress: (pin: string | undefined) => {
+              if (!pin) return;
               // Simple PIN validation - in production, use proper hashing comparison
               const expectedPin = profile.pin_hash?.replace('simple:', '');
               if (pin === expectedPin) {
@@ -92,7 +93,8 @@ export default function ProfileSelectorScreen() {
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'OK',
-              onPress: (pin) => {
+              onPress: (pin: string | undefined) => {
+                if (!pin) return;
                 const expectedPin = profile.pin_hash?.replace('simple:', '');
                 if (pin === expectedPin) {
                   setActiveProfile(profile);
@@ -161,36 +163,59 @@ export default function ProfileSelectorScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#34C759" />
-          <ThemedText style={styles.loadingText}>Loading profiles...</ThemedText>
+      <ThemedView style={styles.container} className="flex-1 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 justify-center items-center">
+        <View className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
+          <View className="items-center">
+            <ThemedText className="text-4xl mb-4">⏳</ThemedText>
+            <ThemedText style={styles.loadingText} className="text-lg font-semibold text-gray-700">
+              Loading profiles...
+            </ThemedText>
+          </View>
         </View>
       </ThemedView>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+    <ThemedView style={styles.container} className="flex-1 bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100">
+      <ScrollView style={styles.scrollView} className="flex-1 px-5" showsVerticalScrollIndicator={false}>
         {/* Header */}
-        <View style={styles.header}>
-          <ThemedText style={styles.title}>🏰 {householdName}</ThemedText>
-          <ThemedText style={styles.subtitle}>Who's ready for some quests?</ThemedText>
+        <View style={styles.header} className="pt-16 pb-10 items-center">
+          <View className="w-20 h-20 bg-gradient-to-br from-purple-100 to-blue-100 rounded-3xl items-center justify-center shadow-lg mb-6">
+            <ThemedText className="text-4xl">🏰</ThemedText>
+          </View>
+          <ThemedText style={styles.title} className="text-3xl font-bold text-gray-800 mb-2 text-center">
+            ✨ {householdName}
+          </ThemedText>
+          <ThemedText style={styles.subtitle} className="text-lg text-gray-600 text-center leading-6">
+            Who's ready for some magical quests today?
+          </ThemedText>
         </View>
 
         {/* Profile Grid */}
-        <View style={styles.profileGrid}>
+        <View style={styles.profileGrid} className="flex-row flex-wrap justify-between mb-10">
           {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#34C759" />
-              <ThemedText style={styles.loadingText}>Loading profiles...</ThemedText>
+            <View style={styles.loadingContainer} className="flex-1 items-center justify-center p-10">
+              <View className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
+                <View className="items-center">
+                  <ThemedText className="text-4xl mb-4">⏳</ThemedText>
+                  <ThemedText style={styles.loadingText} className="text-lg font-semibold text-gray-700">
+                    Loading profiles...
+                  </ThemedText>
+                </View>
+              </View>
             </View>
           ) : profiles.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <ThemedText style={styles.emptyText}>
-                No profiles found. Ask a parent to create profiles for this household.
-              </ThemedText>
+            <View style={styles.emptyContainer} className="flex-1 items-center justify-center p-10">
+              <View className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100 items-center">
+                <ThemedText className="text-4xl mb-4">👥</ThemedText>
+                <ThemedText style={styles.emptyText} className="text-lg font-semibold text-gray-700 text-center leading-6">
+                  No profiles found yet
+                </ThemedText>
+                <ThemedText className="text-gray-500 text-center mt-2 leading-5">
+                  Ask a parent to create profiles for this household
+                </ThemedText>
+              </View>
             </View>
           ) : (
             profiles.map((profile: Profile) => (
@@ -201,62 +226,107 @@ export default function ProfileSelectorScreen() {
                 profile.profile_type === 'parent' && styles.parentProfileCard,
                 selectedProfile === profile.id && styles.selectedProfileCard
               ]}
+              className={`bg-white rounded-3xl p-6 w-[47%] mb-4 items-center shadow-xl border border-gray-100 active:scale-95 transition-all ${
+                profile.profile_type === 'parent' 
+                  ? 'border-2 border-purple-400 bg-gradient-to-br from-purple-50 to-indigo-50' 
+                  : selectedProfile === profile.id 
+                    ? 'bg-gradient-to-br from-blue-50 to-indigo-50 transform scale-95' 
+                    : 'hover:shadow-2xl'
+              }`}
               onPress={() => handleProfileSelect(profile)}
             >
-              <View style={styles.avatarContainer}>
-                <ThemedText style={styles.avatar}>{profile.avatar_emoji}</ThemedText>
+              <View style={styles.avatarContainer} className="relative mb-4">
+                <View className="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl items-center justify-center shadow-sm">
+                  <ThemedText style={styles.avatar} className="text-4xl">
+                    {profile.avatar_emoji}
+                  </ThemedText>
+                </View>
                 {profile.role === 'admin' && (
-                  <View style={styles.crownBadge}>
-                    <ThemedText style={styles.crown}>👑</ThemedText>
+                  <View style={styles.crownBadge} className="absolute -top-2 -right-2 w-8 h-8 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-2xl items-center justify-center shadow-lg">
+                    <ThemedText style={styles.crown} className="text-lg">👑</ThemedText>
                   </View>
                 )}
               </View>
-              <ThemedText style={styles.profileName}>{profile.display_name}</ThemedText>
-              <ThemedText style={styles.profileType}>
-                {profile.profile_type === 'parent' ? 'Parent' : 'Adventurer'}
+              <ThemedText style={styles.profileName} className="text-xl font-bold text-gray-800 mb-1 text-center">
+                {profile.display_name}
               </ThemedText>
+              <View className={`px-3 py-1 rounded-full ${profile.profile_type === 'parent' ? 'bg-purple-100' : 'bg-blue-100'}`}>
+                <ThemedText className={`text-sm font-semibold ${profile.profile_type === 'parent' ? 'text-purple-700' : 'text-blue-700'}`}>
+                  {profile.profile_type === 'parent' ? '👨‍👩‍👧‍👦 Parent' : '⚔️ Adventurer'}
+                </ThemedText>
+              </View>
             </TouchableOpacity>
           ))
           )}
 
           {/* Add Profile Button */}
-          <TouchableOpacity style={styles.addProfileCard} onPress={handleAddProfile}>
-            <View style={styles.addIconContainer}>
-              <ThemedText style={styles.addIcon}>➕</ThemedText>
+          <TouchableOpacity 
+            style={styles.addProfileCard} 
+            className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-3xl border-2 border-dashed border-gray-300 p-6 w-[47%] mb-4 items-center shadow-sm active:scale-95 transition-all"
+            onPress={handleAddProfile}
+          >
+            <View style={styles.addIconContainer} className="mb-4">
+              <View className="w-20 h-20 bg-gradient-to-br from-green-100 to-emerald-100 rounded-2xl items-center justify-center">
+                <ThemedText style={styles.addIcon} className="text-4xl text-green-600">
+                  ➕
+                </ThemedText>
+              </View>
             </View>
-            <ThemedText style={styles.addProfileText}>Add Profile</ThemedText>
-            <ThemedText style={styles.addProfileSubtext}>Ask a parent</ThemedText>
+            <ThemedText style={styles.addProfileText} className="text-lg font-bold text-gray-600 mb-1 text-center">
+              Add Profile
+            </ThemedText>
+            <ThemedText style={styles.addProfileSubtext} className="text-sm text-gray-500 text-center">
+              Ask a parent to help
+            </ThemedText>
           </TouchableOpacity>
         </View>
 
         {/* Bottom Actions */}
-        <View style={styles.bottomActions}>
-          <TouchableOpacity style={styles.switchButton} onPress={handleSwitchHousehold}>
-            <ThemedText style={styles.switchButtonText}>🔄 Switch Household</ThemedText>
+        <View style={styles.bottomActions} className="mb-8 space-y-3">
+          <TouchableOpacity 
+            style={styles.switchButton} 
+            className="bg-white rounded-2xl p-5 items-center shadow-lg border border-gray-200 active:scale-95 transition-transform"
+            onPress={handleSwitchHousehold}
+          >
+            <ThemedText style={styles.switchButtonText} className="text-lg font-semibold text-gray-700">
+              🔄 Switch Household
+            </ThemedText>
           </TouchableOpacity>
           
           <TouchableOpacity 
             style={styles.manageButton} 
+            className="bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl p-5 items-center shadow-lg active:scale-95 transition-transform"
             onPress={() => router.push('/auth/household-settings' as any)}
           >
-            <ThemedText style={styles.manageButtonText}>⚙️ Manage Household</ThemedText>
+            <ThemedText style={styles.manageButtonText} className="text-lg font-bold text-white">
+              ⚙️ Manage Household
+            </ThemedText>
           </TouchableOpacity>
 
           <TouchableOpacity 
             style={styles.signOutButton} 
+            className="bg-gradient-to-r from-red-500 to-pink-600 rounded-2xl p-5 items-center shadow-lg active:scale-95 transition-transform"
             onPress={handleSignOut}
           >
-            <ThemedText style={styles.signOutButtonText}>🚪 Sign Out</ThemedText>
+            <ThemedText style={styles.signOutButtonText} className="text-lg font-bold text-white">
+              🚪 Sign Out
+            </ThemedText>
           </TouchableOpacity>
         </View>
 
         {/* Instructions */}
-        <View style={styles.instructions}>
-          <ThemedText style={styles.instructionText}>
-            👆 Tap your profile to start your adventure!
+        <View style={styles.instructions} className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-6 items-center mb-10 shadow-sm border border-blue-200">
+          <View className="flex-row items-center mb-3">
+            <ThemedText className="text-2xl mr-2">💫</ThemedText>
+            <ThemedText style={styles.instructionText} className="text-lg font-bold text-blue-800">
+              Quick Start Guide
+            </ThemedText>
+          </View>
+          <ThemedText className="text-blue-700 text-center mb-2 leading-6">
+            👆 Tap your profile card to start your magical adventure!
           </ThemedText>
-          <ThemedText style={styles.instructionSubtext}>
-            Parents need a PIN to access parent mode
+          <ThemedText style={styles.instructionSubtext} className="text-sm text-blue-600 text-center leading-5">
+            🔒 Parents will need to enter their PIN for secure access
           </ThemedText>
         </View>
       </ScrollView>

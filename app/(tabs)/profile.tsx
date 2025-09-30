@@ -1,8 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { ThemedText } from '../../components/ThemedText';
-import { ThemedView } from '../../components/ThemedView';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { FontPicker } from '@/components/FontPicker';
+import { ThemedBackground } from '@/components/ThemedBackground';
+import { ThemedText } from '@/components/ThemedTextNew';
+import { ThemedView } from '@/components/ThemedViewNew';
+import { useFontContext } from '@/contexts/FontContext';
+import { useTheme, useThemeColor } from '@/contexts/ThemeContext';
 import { calculateXPProgress, useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 
@@ -10,6 +17,37 @@ export default function ProfileScreen() {
   const { isAuthenticated, setAuthenticated } = useAuthStore();
   const { activeProfile, clearUserData } = useUserStore();
   const [signingOut, setSigningOut] = useState(false);
+  const [showFontPicker, setShowFontPicker] = useState(false);
+  
+  // Theme system
+  const { currentTheme } = useTheme();
+  
+  // Font system
+  const { currentFont } = useFontContext();
+  const primaryColor = useThemeColor('primary');
+  const backgroundColor = useThemeColor('background');
+  const backgroundSecondary = useThemeColor('backgroundSecondary');
+  const backgroundCard = useThemeColor('backgroundCard');
+  const textColor = useThemeColor('text');
+  const textSecondary = useThemeColor('textSecondary');
+  const textMuted = useThemeColor('textMuted');
+  const borderColor = useThemeColor('border');
+  const xpGoldColor = useThemeColor('xpGold');
+  const successColor = useThemeColor('success');
+  const cardBackgroundColor = useThemeColor('backgroundCard');
+
+  // Create dynamic styles
+  const styles = createStyles({
+    primaryColor,
+    backgroundColor,
+    backgroundSecondary,
+    backgroundCard,
+    textColor,
+    textSecondary,
+    textMuted,
+    borderColor,
+    successColor,
+  });
 
   // Calculate XP progress from profile data
   const xpProgress = activeProfile ? calculateXPProgress(activeProfile.total_xp) : null;
@@ -68,189 +106,303 @@ export default function ProfileScreen() {
     );
   };
 
+  const handleThemeSettings = () => {
+    router.push('/(tabs)/theme-settings' as any);
+  };
+
   return (
-    <ThemedView style={styles.container}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+    <ThemedBackground overlay={true} overlayOpacity={0.1}>
+      <SafeAreaView style={styles.container}>
+        <ScrollView 
+          style={styles.scrollView} 
+          contentContainerStyle={{ paddingBottom: 120 }}
+          showsVerticalScrollIndicator={false}
+          className="flex-1"
+        >
         {/* Character Header */}
-        <View style={styles.header}>
-          <View style={styles.avatarContainer}>
-            <ThemedText style={styles.avatar}>{activeProfile?.avatar_emoji || 'User'}</ThemedText>
-            <TouchableOpacity style={styles.editAvatarButton}>
-              <ThemedText style={styles.editAvatarText}>Edit</ThemedText>
+        <View style={styles.header} className="items-center pt-8 pb-6">
+          <View style={styles.avatarContainer} className="relative mb-4">
+            <ThemedText style={styles.avatar} className="text-6xl bg-card w-24 h-24 rounded-full text-center leading-[96px] shadow-lg">
+              {activeProfile?.avatar_emoji || '🧙‍♂️'}
+            </ThemedText>
+            <TouchableOpacity style={styles.editAvatarButton} className="absolute -bottom-1 -right-1 bg-primary px-3 py-1 rounded-full shadow-md">
+              <ThemedText style={styles.editAvatarText} className="text-white text-xs font-semibold">Edit</ThemedText>
             </TouchableOpacity>
           </View>
-          <ThemedText style={styles.characterName}>
+          <ThemedText style={styles.characterName} className="text-2xl font-bold text-center mb-1">
             {activeProfile?.display_name || 'Adventurer'}
           </ThemedText>
-          <ThemedText style={styles.characterTitle}>Chore Champion</ThemedText>
-          <ThemedText style={styles.characterLevel}>Level {xpProgress?.level || 1}</ThemedText>
+          <ThemedText style={styles.characterTitle} className="text-base text-primary font-semibold mb-1">Chore Champion</ThemedText>
+          <ThemedText style={styles.characterLevel} className="text-lg font-bold bg-success/20 px-4 py-1 rounded-full">
+            Level {xpProgress?.level || 1}
+          </ThemedText>
         </View>
 
         {/* XP Progress */}
-        <View style={styles.xpCard}>
-          <View style={styles.xpHeader}>
-            <ThemedText style={styles.xpLabel}>Experience Points</ThemedText>
-            <ThemedText style={styles.xpValue}>{activeProfile?.total_xp || 0} XP</ThemedText>
-          </View>
-          <View style={styles.xpBar}>
-            <View style={[styles.xpProgress, { width: `${(xpProgress?.progress || 0) * 100}%` }]} />
-          </View>
-          <ThemedText style={styles.xpNext}>
-            {xpProgress?.nextLevelXP || 100} XP to Level {(xpProgress?.level || 1) + 1}
-          </ThemedText>
-        </View>
-
-        {/* Badges Section */}
-        <View style={styles.section}>
-          <ThemedText style={styles.sectionTitle}>Achievement Badges</ThemedText>
-          <View style={styles.infoCard}>
-            <ThemedText style={styles.infoValue}>
-              Complete chores to earn achievement badges!
+        <ThemedView style={styles.xpCard} themeColor="backgroundCard" className="mx-4 mb-6 p-5 rounded-2xl shadow-lg">
+          <View style={styles.xpHeader} className="flex-row justify-between items-center mb-4">
+            <ThemedText type="secondary" className="text-base font-medium">Experience Points</ThemedText>
+            <ThemedText style={[styles.xpValue, { color: xpGoldColor }]} className="text-xl font-bold">
+              {activeProfile?.total_xp || 0} XP
             </ThemedText>
           </View>
+          <View style={styles.xpBar} className="h-3 bg-gray-200 rounded-full mb-3 overflow-hidden">
+            <View 
+              style={[styles.xpProgress, { backgroundColor: xpGoldColor, width: `${(xpProgress?.progress || 0) * 100}%` }]} 
+              className="h-full rounded-full transition-all duration-500"
+            />
+          </View>
+          <ThemedText type="muted" style={styles.xpNext} className="text-center text-sm">
+            {xpProgress?.nextLevelXP || 100} XP to Level {(xpProgress?.level || 1) + 1}
+          </ThemedText>
+        </ThemedView>
+
+        {/* Badges Section */}
+        <View style={styles.section} className="mx-4 mb-6">
+          <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-3">Achievement Badges</ThemedText>
+          <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-6 rounded-2xl shadow-sm items-center">
+            <ThemedText className="text-5xl mb-3">🏆</ThemedText>
+            <ThemedText type="secondary" className="text-base text-center opacity-70">
+              Complete chores to earn achievement badges!
+            </ThemedText>
+          </ThemedView>
         </View>
 
         {/* Rewards Section */}
-        <View style={styles.section}>
-          <ThemedText style={styles.sectionTitle}>Available Rewards</ThemedText>
-          <View style={styles.infoCard}>
-            <ThemedText style={styles.infoValue}>
+        <View style={styles.section} className="mx-4 mb-6">
+          <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-3">Available Rewards</ThemedText>
+          <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-6 rounded-2xl shadow-sm items-center">
+            <ThemedText className="text-5xl mb-3">🎁</ThemedText>
+            <ThemedText type="secondary" className="text-base text-center opacity-70">
               Earn points to unlock rewards set by your parents!
             </ThemedText>
-          </View>
+          </ThemedView>
         </View>
 
         {/* Household Info */}
-        <View style={styles.section}>
-          <ThemedText style={styles.sectionTitle}>Guild Information</ThemedText>
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <ThemedText style={styles.infoLabel}>Role:</ThemedText>
-              <ThemedText style={styles.infoValue}>
+        <View style={styles.section} className="mx-4 mb-6">
+          <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-3">Guild Information</ThemedText>
+          <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-5 rounded-2xl shadow-sm">
+            <View style={styles.infoRow} className="flex-row justify-between items-center py-3 border-b border-gray-100">
+              <ThemedText type="secondary" className="text-base">Role:</ThemedText>
+              <ThemedText type="default" className="text-base font-semibold">
                 {activeProfile?.role === 'admin' 
-                  ? 'Guild Leader' 
+                  ? '👑 Guild Leader' 
                   : activeProfile?.profile_type === 'parent' 
-                    ? 'Guild Officer' 
-                    : 'Adventurer'}
+                    ? '⚔️ Guild Officer' 
+                    : '🗡️ Adventurer'}
               </ThemedText>
             </View>
-            <View style={styles.infoRow}>
-              <ThemedText style={styles.infoLabel}>Guild Members:</ThemedText>
-              <ThemedText style={styles.infoValue}>-</ThemedText>
+            <View style={styles.infoRow} className="flex-row justify-between items-center py-3 border-b border-gray-100">
+              <ThemedText type="secondary" className="text-base">Guild Members:</ThemedText>
+              <ThemedText type="default" className="text-base font-semibold">-</ThemedText>
             </View>
-            <View style={styles.infoRow}>
-              <ThemedText style={styles.infoLabel}>Total XP Earned:</ThemedText>
-              <ThemedText style={styles.infoValue}>{activeProfile?.total_xp || 0}</ThemedText>
+            <View style={styles.infoRow} className="flex-row justify-between items-center py-3">
+              <ThemedText type="secondary" className="text-base">Total XP Earned:</ThemedText>
+              <ThemedText type="default" className="text-base font-bold text-primary">{activeProfile?.total_xp || 0}</ThemedText>
             </View>
-          </View>
+          </ThemedView>
         </View>
 
         {/* Account Actions */}
-        <View style={styles.section}>
-          <ThemedText style={styles.sectionTitle}>Account</ThemedText>
+        <View style={styles.section} className="mx-4 mb-6">
+          <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-4">Account</ThemedText>
           
-          <TouchableOpacity style={styles.actionButton}>
-            <ThemedText style={styles.actionButtonText}>Manage Household Invites</ThemedText>
+          <TouchableOpacity style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center">
+            <ThemedText type="default" className="text-base font-medium">📧 Manage Household Invites</ThemedText>
+            <Ionicons name="chevron-forward" size={20} color={primaryColor} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionButton}>
-            <ThemedText style={styles.actionButtonText}>App Settings</ThemedText>
+          <TouchableOpacity style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center">
+            <ThemedText type="default" className="text-base font-medium">⚙️ App Settings</ThemedText>
+            <Ionicons name="chevron-forward" size={20} color={primaryColor} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionButton}>
-            <ThemedText style={styles.actionButtonText}>Customize Avatar</ThemedText>
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.themeButton]}
+            className="bg-card p-4 rounded-2xl mb-3 shadow-sm"
+            onPress={handleThemeSettings}
+          >
+            <View style={styles.themeButtonContent} className="flex-row items-center">
+              <View style={styles.themePreview} className="flex-row mr-4">
+                <View style={[styles.themeColorSwatch, { backgroundColor: primaryColor }]} className="w-3 h-3 rounded-full mr-1" />
+                <View style={[styles.themeColorSwatch, { backgroundColor: xpGoldColor }]} className="w-3 h-3 rounded-full mr-1" />
+                <View style={[styles.themeColorSwatch, { backgroundColor: successColor }]} className="w-3 h-3 rounded-full" />
+              </View>
+              <View style={styles.themeButtonText} className="flex-1">
+                <ThemedText type="default" className="text-base font-medium">🎨 Choose Theme</ThemedText>
+                <ThemedText type="muted" style={styles.currentThemeText} className="text-sm opacity-70">
+                  Current: {currentTheme.name}
+                </ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={primaryColor} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.fontButton]}
+            className="bg-card p-4 rounded-2xl mb-3 shadow-sm"
+            onPress={() => setShowFontPicker(true)}
+          >
+            <View style={styles.fontButtonContent} className="flex-row items-center">
+              <View style={styles.fontPreview} className="w-10 h-10 bg-gray-100 rounded-lg mr-4 items-center justify-center">
+                <ThemedText style={[styles.fontPreviewText, { 
+                  fontFamily: currentFont.id !== 'system' ? currentFont.fontFamily.regular : undefined 
+                }]} className="text-xl font-bold">
+                  Aa
+                </ThemedText>
+              </View>
+              <View style={styles.fontButtonText} className="flex-1">
+                <ThemedText type="default" className="text-base font-medium">✍️ Choose Font</ThemedText>
+                <ThemedText type="muted" style={styles.currentFontText} className="text-sm opacity-70">
+                  Current: {currentFont.displayName}
+                </ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={primaryColor} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center">
+            <ThemedText type="default" className="text-base font-medium">🎭 Customize Avatar</ThemedText>
+            <Ionicons name="chevron-forward" size={20} color={primaryColor} />
           </TouchableOpacity>
 
           <TouchableOpacity 
             style={[styles.actionButton, styles.switchUserButton]}
+            className="bg-card p-4 rounded-2xl mb-3 shadow-sm border-2"
             onPress={handleSwitchUser}
           >
-            <ThemedText style={[styles.actionButtonText, styles.switchUserText]}>
+            <ThemedText style={[styles.actionButtonText, styles.switchUserText]} className="text-base font-semibold text-center">
               🔄 Switch User
             </ThemedText>
           </TouchableOpacity>
 
           <TouchableOpacity 
             style={[styles.actionButton, styles.signOutButton]}
+            className="bg-red-50 p-4 rounded-2xl shadow-sm border-2 border-red-200"
             onPress={handleSignOut}
             disabled={signingOut}
           >
-            <ThemedText style={[styles.actionButtonText, styles.signOutText]}>
-              {signingOut ? 'Signing Out...' : 'Sign Out'}
+            <ThemedText style={[styles.actionButtonText, styles.signOutText]} className="text-base font-semibold text-center text-red-600">
+              {signingOut ? '⏳ Signing Out...' : '🚪 Sign Out'}
             </ThemedText>
           </TouchableOpacity>
         </View>
-
-        <View style={{ height: 100 }} />
       </ScrollView>
-    </ThemedView>
+      </SafeAreaView>
+      
+      {/* Font Picker Modal */}
+      {showFontPicker && (
+        <View style={StyleSheet.absoluteFill}>
+          <FontPicker onClose={() => setShowFontPicker(false)} />
+        </View>
+      )}
+    </ThemedBackground>
   );
 }
 
-const styles = StyleSheet.create({
+// Dynamic styles that use theme colors
+const createStyles = (colors: {
+  primaryColor: string;
+  backgroundColor: string;
+  backgroundSecondary: string;
+  backgroundCard: string;
+  textColor: string;
+  textSecondary: string;
+  textMuted: string;
+  borderColor: string;
+  successColor: string;
+}) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    // backgroundColor will be set dynamically via theme
   },
   scrollView: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   header: {
-    paddingTop: 60,
-    paddingBottom: 30,
+    paddingTop: 40,
+    paddingBottom: 40,
     alignItems: 'center',
   },
   avatarContainer: {
     position: 'relative',
-    marginBottom: 16,
+    marginBottom: 20,
+    alignItems: 'center',
+    backgroundColor: colors.backgroundCard,
+    borderRadius: 60,
+    width: 120,
+    height: 120,
+    justifyContent: 'center',
+    shadowColor: colors.textMuted,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   avatar: {
-    fontSize: 80,
+    fontSize: 60,
     textAlign: 'center',
   },
   editAvatarButton: {
     position: 'absolute',
-    bottom: -5,
-    right: -5,
-    backgroundColor: '#34C759',
-    borderRadius: 15,
-    width: 30,
-    height: 30,
+    bottom: 5,
+    right: 5,
+    backgroundColor: colors.successColor,
+    borderRadius: 18,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: colors.textMuted,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   editAvatarText: {
     fontSize: 14,
   },
   characterName: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 4,
+    color: colors.textColor,
+    marginBottom: 6,
+    textAlign: 'center',
   },
   characterTitle: {
-    fontSize: 16,
-    color: '#34C759',
+    fontSize: 18,
+    color: colors.successColor,
     fontWeight: '600',
-    marginBottom: 4,
+    marginBottom: 8,
+    textAlign: 'center',
   },
   characterLevel: {
-    fontSize: 14,
-    color: '#7f8c8d',
+    fontSize: 16,
+    color: colors.textSecondary,
+    fontWeight: '500',
+    textAlign: 'center',
   },
   xpCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
+    padding: 16,
+    marginBottom: 32,
+    marginHorizontal: 4,
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
     elevation: 4,
   },
   xpHeader: {
@@ -261,36 +413,37 @@ const styles = StyleSheet.create({
   },
   xpLabel: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   xpValue: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#34C759',
+    color: colors.successColor,
   },
   xpBar: {
-    height: 8,
-    backgroundColor: '#e9ecef',
-    borderRadius: 4,
-    marginBottom: 8,
+    height: 10,
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: 5,
+    marginBottom: 10,
+    overflow: 'hidden',
   },
   xpProgress: {
     height: '100%',
-    backgroundColor: '#34C759',
-    borderRadius: 4,
+    backgroundColor: colors.successColor,
+    borderRadius: 5,
   },
   xpNext: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 32,
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 16,
   },
   badgesGrid: {
@@ -300,18 +453,18 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   badgeCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
-    padding: 16,
+    padding: 12,
     width: '47%',
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 1,
     },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
     elevation: 2,
   },
   badgeEmoji: {
@@ -321,24 +474,24 @@ const styles = StyleSheet.create({
   badgeName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     textAlign: 'center',
     marginBottom: 4,
   },
   badgeDesc: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   rewardCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    shadowColor: '#000',
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 1,
@@ -353,12 +506,12 @@ const styles = StyleSheet.create({
   rewardName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   rewardDesc: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   redeemButton: {
     backgroundColor: '#34C759',
@@ -382,16 +535,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   infoCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
-    padding: 20,
-    shadowColor: '#000',
+    padding: 16,
+    marginHorizontal: 4,
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
     elevation: 3,
   },
   infoRow: {
@@ -400,49 +554,123 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f3f4',
+    borderBottomColor: colors.borderColor,
   },
   infoLabel: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   infoValue: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   actionButton: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
+    padding: 14,
+    marginBottom: 16,
+    marginHorizontal: 4,
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 1,
     },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
     elevation: 2,
   },
   actionButtonText: {
     fontSize: 16,
-    color: '#2c3e50',
+    color: colors.textColor,
     textAlign: 'center',
+    fontWeight: '500',
   },
   signOutButton: {
     backgroundColor: '#dc3545',
-    marginTop: 8,
+    marginTop: 12,
+    shadowColor: '#dc3545',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
   },
   signOutText: {
     color: 'white',
     fontWeight: '600',
+    fontSize: 16,
   },
   switchUserButton: {
     backgroundColor: '#007AFF',
+    shadowColor: '#007AFF',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
   },
   switchUserText: {
     color: 'white',
     fontWeight: '600',
+    fontSize: 16,
+  },
+  themeButton: {
+    backgroundColor: colors.backgroundCard,
+  },
+  themeButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  themePreview: {
+    flexDirection: 'row',
+    marginRight: 12,
+  },
+  themeColorSwatch: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    marginRight: 4,
+  },
+  themeButtonText: {
+    flex: 1,
+  },
+  currentThemeText: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  fontButton: {
+    backgroundColor: colors.backgroundCard,
+  },
+  fontButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  fontPreview: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primaryColor + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  fontPreviewText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: colors.primaryColor,
+  },
+  fontButtonText: {
+    flex: 1,
+  },
+  currentFontText: {
+    fontSize: 12,
+    marginTop: 2,
   },
 });

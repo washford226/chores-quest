@@ -1,0 +1,20 @@
+{
+  "react-native": {
+    "project": {
+      "ios": {
+        "project": "./ios/ChoresQuest.xcworkspace"
+      },
+      "android": {
+        "sourceDir": "./android",
+        "appName": "app"
+      }
+    }
+  },
+  "packager": {
+    "port": 8081
+  },
+  "expo": {
+    "hostType": "lan",
+    "packagerPort": 8081
+  }
+}

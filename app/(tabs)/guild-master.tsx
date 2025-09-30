@@ -1,14 +1,48 @@
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import { ThemedText } from '../../components/ThemedText';
-import { ThemedView } from '../../components/ThemedView';
-import { useCreateChore, useDeleteChore, useHouseholdChoreInstances, useHouseholdChores } from '../../lib/queries';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedBackground } from '@/components/ThemedBackground';
+import { ThemedText } from '@/components/ThemedTextNew';
+import { ThemedView } from '@/components/ThemedViewNew';
+import { useThemeColor } from '@/contexts/ThemeContext';
+import { useCreateChore, useCurrentWeekChoreInstances, useDeleteChore, useHouseholdChoreInstances, useHouseholdChores } from '../../lib/queries';
 import { useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 import { generateCurrentWeekInstances, getNextMonday } from '../../lib/utils/choreUtils';
 
 export default function GuildMasterScreen() {
   const { activeProfile, currentHouseholdId } = useUserStore();
+  const queryClient = useQueryClient();
+  
+  // Theme colors
+  const primaryColor = useThemeColor('primary');
+  const backgroundColor = useThemeColor('background');
+  const backgroundSecondary = useThemeColor('backgroundSecondary');
+  const backgroundCard = useThemeColor('backgroundCard');
+  const textColor = useThemeColor('text');
+  const textSecondary = useThemeColor('textSecondary');
+  const textMuted = useThemeColor('textMuted');
+  const borderColor = useThemeColor('border');
+  const successColor = useThemeColor('success');
+  const errorColor = useThemeColor('error');
+  const placeholderColor = useThemeColor('textMuted'); // Use muted text for placeholders
+
+  // Create dynamic styles
+  const styles = createStyles({
+    primaryColor,
+    backgroundColor,
+    backgroundSecondary,
+    backgroundCard,
+    textColor,
+    textSecondary,
+    textMuted,
+    borderColor,
+    successColor,
+    errorColor,
+  });
+  
   const [profiles, setProfiles] = useState<any[]>([]);
   const [completedToday, setCompletedToday] = useState<number>(0);
   const [memberWorkloads, setMemberWorkloads] = useState<{ [key: string]: number }>({});
@@ -38,17 +72,42 @@ export default function GuildMasterScreen() {
   const [assignmentType, setAssignmentType] = useState<'single' | 'multiple-all' | 'multiple-one' | 'auto-weight'>('auto-weight');
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
 
+  // Day navigation for assignments
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDateString, setSelectedDateString] = useState<string>(new Date().toISOString().split('T')[0]);
+
   // Queries for real data
   const { data: householdChores = [], isLoading: choresLoading } = useHouseholdChores(currentHouseholdId);
-  const { data: todaysChoreInstances = [], isLoading: instancesLoading } = useHouseholdChoreInstances(currentHouseholdId);
+  const { data: dailyChoreInstances = [], isLoading: dailyInstancesLoading } = useHouseholdChoreInstances(currentHouseholdId, selectedDateString);
+  
+  // Get current week's Sunday date for weekly chores (they're typically due on Sunday)
+  // Use the new week identifier approach to get weekly chores
+  const { data: weeklyChoreInstances = [], isLoading: weeklyInstancesLoading } = useCurrentWeekChoreInstances(currentHouseholdId);
+  
+  // Debug weekly instances
+  React.useEffect(() => {
+    console.log('Weekly chore instances for current week:', weeklyChoreInstances);
+  }, [weeklyChoreInstances]);
+  
   const createChoreMutation = useCreateChore();
   const deleteChoreMutation = useDeleteChore();
+
+  // Utility function to render difficulty stars
+  const renderDifficultyStars = (weight: number | null | undefined) => {
+    const starCount = weight ? Math.min(Math.max(weight, 1), 5) : 1; // Default to 1 star, max 5
+    return '⭐'.repeat(starCount);
+  };
 
   useEffect(() => {
     loadHouseholdProfiles();
     loadTodaysCompletions();
     loadMemberWorkloads();
   }, [currentHouseholdId]);
+
+  // Update selectedDateString when selectedDate changes
+  useEffect(() => {
+    setSelectedDateString(selectedDate.toISOString().split('T')[0]);
+  }, [selectedDate]);
 
   const loadHouseholdProfiles = async () => {
     if (!currentHouseholdId) return;
@@ -150,7 +209,7 @@ export default function GuildMasterScreen() {
       return;
     }
 
-    if (assignmentType !== 'auto-weight' && selectedMembers.length === 0) {
+    if (selectedMembers.length === 0) {
       Alert.alert('Error', 'Please select at least one member for this quest');
       return;
     }
@@ -191,6 +250,24 @@ export default function GuildMasterScreen() {
         next_generation_date: nextMonday.toISOString(),
       }, {
         onSuccess: async (newChore: any) => {
+          // Handle smart assignment by randomly selecting from eligible members
+          let actualAssignmentType = assignmentType;
+          let actualSelectedMembers = selectedMembers;
+          
+          if (assignmentType === 'auto-weight') {
+            // Smart assignment: randomly select from eligible members
+            if (selectedMembers.length > 0) {
+              const randomIndex = Math.floor(Math.random() * selectedMembers.length);
+              const randomlySelectedMember = selectedMembers[randomIndex];
+              
+              console.log('Smart assignment - randomly selected member:', randomlySelectedMember, 'from eligible:', selectedMembers);
+              actualAssignmentType = 'single';
+              actualSelectedMembers = [randomlySelectedMember];
+            } else {
+              throw new Error('No eligible members selected for smart assignment');
+            }
+          }
+
           // Create quest instances for the current week immediately using tested utility
           const instances = generateCurrentWeekInstances(
             {
@@ -199,11 +276,17 @@ export default function GuildMasterScreen() {
               chore_type: newChore.chore_type,
               daily_custom_days: newChore.daily_custom_days,
               daily_days: newChore.daily_days,
+              weekly_frequency: newChore.weekly_frequency,
               title: newChore.title
             },
-            assignmentType,
-            selectedMembers
+            actualAssignmentType,
+            actualSelectedMembers
           );
+          
+          console.log('Generated instances for current week:', instances.length);
+          console.log('Original assignment type:', assignmentType);
+          console.log('Actual assignment type:', actualAssignmentType);
+          console.log('Chore type:', newChore.chore_type);
           
           let currentWeekSuccess = true;
           if (instances.length > 0) {
@@ -214,7 +297,16 @@ export default function GuildMasterScreen() {
             if (error) {
               console.error('Error creating current week instances:', error);
               currentWeekSuccess = false;
+            } else {
+              console.log('Successfully inserted instances:', instances.length);
+              
+              // Invalidate all chore instance queries to refresh the UI
+              queryClient.invalidateQueries({ queryKey: ['household-chore-instances', currentHouseholdId] });
+              queryClient.invalidateQueries({ queryKey: ['household-weekly-chore-instances', currentHouseholdId] });
+              queryClient.invalidateQueries({ queryKey: ['current-week-chore-instances', currentHouseholdId] });
             }
+          } else {
+            console.log('No instances generated for current week');
           }
           
           const strategyName = assignmentType === 'auto-weight' ? 'Smart Assignment' :
@@ -293,60 +385,79 @@ export default function GuildMasterScreen() {
   };
 
   return (
-    <ThemedView style={styles.container}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <ThemedText style={styles.title}>Guild Master</ThemedText>
-          <ThemedText style={styles.subtitle}>
-            Manage quests for your household
-          </ThemedText>
+    <ThemedBackground>
+      <SafeAreaView style={{ flex: 1 }}>
+        <ThemedView style={[styles.container, { backgroundColor: 'transparent' }]}>
+          <ScrollView 
+            style={styles.scrollView} 
+            contentContainerStyle={{ paddingBottom: 120 }}
+            showsVerticalScrollIndicator={false}
+            className="flex-1"
+          >
+        {/* Enhanced Header */}
+        <View style={styles.header} className="items-center pt-10 pb-8">
+          <View style={styles.headerCard} className="mx-1 p-6 rounded-3xl shadow-lg bg-card">
+            <View style={styles.headerContent} className="items-center">
+              <ThemedText style={styles.title} className="text-3xl font-bold mb-2 text-center">👑 Guild Master</ThemedText>
+              <ThemedText style={styles.subtitle} className="text-base opacity-80 text-center mb-3">
+                Command Center for Household Quests
+              </ThemedText>
+              <ThemedText style={styles.headerStats} className="text-sm font-semibold bg-success/20 px-3 py-1 rounded-full">
+                📊 {completedToday} completed today
+              </ThemedText>
+            </View>
+          </View>
         </View>
 
         {/* Create New Quest Button */}
         <TouchableOpacity 
-          style={styles.createButton}
+          style={[styles.createButton, showCreateForm && styles.createButtonActive]}
+          className={`mx-4 mb-6 p-4 rounded-2xl shadow-md transition-all duration-200 ${
+            showCreateForm ? 'bg-red-500' : 'bg-primary'
+          }`}
           onPress={() => setShowCreateForm(!showCreateForm)}
         >
-          <ThemedText style={styles.createButtonText}>
-            {showCreateForm ? '✕ Cancel' : '+ Create New Quest'}
+          <ThemedText style={styles.createButtonText} className="text-white text-center text-lg font-bold">
+            {showCreateForm ? '❌ Cancel Quest Creation' : '⚔️ Create New Quest'}
           </ThemedText>
         </TouchableOpacity>
 
         {/* Create Form */}
         {showCreateForm && (
-          <View style={styles.createForm}>
-            <ThemedText style={styles.formTitle}>Create New Quest</ThemedText>
+          <View style={styles.createForm} className="mx-4 mb-6 p-6 bg-card rounded-2xl shadow-lg">
+            <ThemedText style={styles.formTitle} className="text-2xl font-bold text-center mb-6">Create New Quest</ThemedText>
             
             {/* Basic Info */}
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Quest Name</ThemedText>
+            <View style={styles.inputContainer} className="mb-4">
+              <ThemedText style={styles.inputLabel} className="text-base font-semibold mb-2">Quest Name</ThemedText>
               <TextInput
                 style={styles.input}
+                className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-base"
                 placeholder="e.g., Take out the trash"
                 value={newChoreName}
                 onChangeText={setNewChoreName}
-                placeholderTextColor="#999"
+                placeholderTextColor={placeholderColor}
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Description / Instructions</ThemedText>
+            <View style={styles.inputContainer} className="mb-4">
+              <ThemedText style={styles.inputLabel} className="text-base font-semibold mb-2">Description / Instructions</ThemedText>
               <TextInput
                 style={[styles.input, styles.textArea]}
+                className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-base min-h-[80px]"
                 placeholder="Detailed instructions for completing this quest..."
                 value={newChoreDesc}
                 onChangeText={setNewChoreDesc}
                 multiline
                 numberOfLines={3}
-                placeholderTextColor="#999"
+                placeholderTextColor={placeholderColor}
               />
             </View>
 
             {/* Difficulty & Reward */}
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Difficulty Level</ThemedText>
-              <View style={styles.difficultySelector}>
+            <View style={styles.inputContainer} className="mb-4">
+              <ThemedText style={styles.inputLabel} className="text-base font-semibold mb-3">Difficulty Level</ThemedText>
+              <View style={styles.difficultySelector} className="flex-row gap-2">
                 {[
                   { value: 1, label: 'Easy', stars: 1 },
                   { value: 3, label: 'Medium', stars: 2 },
@@ -358,6 +469,11 @@ export default function GuildMasterScreen() {
                       styles.difficultyButton,
                       choreWeight === difficulty.value && styles.difficultyButtonSelected
                     ]}
+                    className={`flex-1 p-3 rounded-xl border-2 items-center ${
+                      choreWeight === difficulty.value 
+                        ? 'bg-success border-success' 
+                        : 'bg-gray-50 border-gray-200'
+                    }`}
                     onPress={() => {
                       setChoreWeight(difficulty.value);
                       setPointValue(difficulty.value * 10); // Auto-adjust points
@@ -366,7 +482,9 @@ export default function GuildMasterScreen() {
                     <ThemedText style={[
                       styles.difficultyText,
                       choreWeight === difficulty.value && styles.difficultyTextSelected
-                    ]}>
+                    ]} className={`text-sm font-semibold ${
+                      choreWeight === difficulty.value ? 'text-white' : 'text-gray-700'
+                    }`}>
                       {'⭐'.repeat(difficulty.stars)} {difficulty.label}
                     </ThemedText>
                   </TouchableOpacity>
@@ -374,22 +492,23 @@ export default function GuildMasterScreen() {
               </View>
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Points Rewarded</ThemedText>
+            <View style={styles.inputContainer} className="mb-4">
+              <ThemedText style={styles.inputLabel} className="text-base font-semibold mb-2">Points Rewarded</ThemedText>
               <TextInput
                 style={styles.input}
+                className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-base"
                 placeholder="10"
                 value={pointValue.toString()}
                 onChangeText={(text) => setPointValue(parseInt(text) || 10)}
                 keyboardType="numeric"
-                placeholderTextColor="#999"
+                placeholderTextColor={placeholderColor}
               />
             </View>
 
             {/* Quest Type & Scheduling */}
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Quest Type</ThemedText>
-              <View style={styles.questTypeSelector}>
+            <View style={styles.inputContainer} className="mb-4">
+              <ThemedText style={styles.inputLabel} className="text-base font-semibold mb-3">Quest Type</ThemedText>
+              <View style={styles.questTypeSelector} className="flex-row flex-wrap gap-3">
                 {[
                   { key: 'once', label: 'One-time', icon: '📅' },
                   { key: 'daily', label: 'Daily', icon: '🔄' },
@@ -402,13 +521,20 @@ export default function GuildMasterScreen() {
                       styles.questTypeButton,
                       choreType === type.key && styles.questTypeButtonSelected
                     ]}
+                    className={`min-w-[45%] p-3 rounded-xl border-2 items-center ${
+                      choreType === type.key 
+                        ? 'bg-primary border-primary' 
+                        : 'bg-gray-50 border-gray-200'
+                    }`}
                     onPress={() => setChoreType(type.key as any)}
                   >
-                    <ThemedText style={styles.questTypeIcon}>{type.icon}</ThemedText>
+                    <ThemedText style={styles.questTypeIcon} className="text-xl mb-1">{type.icon}</ThemedText>
                     <ThemedText style={[
                       styles.questTypeText,
                       choreType === type.key && styles.questTypeTextSelected
-                    ]}>
+                    ]} className={`text-sm font-medium ${
+                      choreType === type.key ? 'text-white' : 'text-gray-700'
+                    }`}>
                       {type.label}
                     </ThemedText>
                   </TouchableOpacity>
@@ -598,7 +724,7 @@ export default function GuildMasterScreen() {
                       value={monthlyDayValue.toString()}
                       onChangeText={(text) => setMonthlyDayValue(Math.max(1, Math.min(31, parseInt(text) || 1)))}
                       keyboardType="numeric"
-                      placeholderTextColor="#999"
+                      placeholderTextColor={placeholderColor}
                     />
                     <ThemedText style={styles.inputHint}>Enter a day between 1-31</ThemedText>
                   </View>
@@ -637,7 +763,7 @@ export default function GuildMasterScreen() {
               <ThemedText style={styles.inputLabel}>Assignment Strategy</ThemedText>
               <View style={styles.assignmentTypeSelector}>
                 {[
-                  { key: 'auto-weight', label: '⚖️ Smart Assignment', desc: 'Based on workload balance' },
+                  { key: 'auto-weight', label: '⚖️ Smart Assignment', desc: 'Randomly selects from eligible members' },
                   { key: 'single', label: '👤 Single Person', desc: 'Assign to one person' },
                   { key: 'multiple-all', label: '👥 Everyone Must Do', desc: 'All selected members' },
                   { key: 'multiple-one', label: '🎯 First Come, First Serve', desc: 'Anyone from group can complete' }
@@ -670,41 +796,20 @@ export default function GuildMasterScreen() {
               {assignmentType === 'auto-weight' && (
                 <View style={styles.smartAssignmentPreview}>
                   <ThemedText style={styles.smartAssignmentTitle}>
-                    📋 Recommended Assignment:
+                    🎲 Smart Assignment:
                   </ThemedText>
-                  {(() => {
-                    const kids = profiles.filter(p => p.profile_type === 'kid');
-                    if (kids.length === 0) return (
-                      <ThemedText style={styles.smartAssignmentText}>No kids available</ThemedText>
-                    );
-                    
-                    // Find kid with lowest workload
-                    const optimalKid = kids.reduce((min, current) => {
-                      const currentWorkload = memberWorkloads[current.id] || 0;
-                      const minWorkload = memberWorkloads[min.id] || 0;
-                      return currentWorkload < minWorkload ? current : min;
-                    });
-                    
-                    const optimalWorkload = memberWorkloads[optimalKid.id] || 0;
-                    
-                    return (
-                      <ThemedText style={styles.smartAssignmentText}>
-                        {optimalKid.avatar_emoji} {optimalKid.display_name} 
-                        <ThemedText style={styles.smartAssignmentWorkload}>
-                          {' '}(current workload: {optimalWorkload})
-                        </ThemedText>
-                      </ThemedText>
-                    );
-                  })()}
+                  <ThemedText style={styles.smartAssignmentText}>
+                    Will randomly select from the eligible members you choose below
+                  </ThemedText>
                 </View>
               )}
             </View>
 
-            {/* Member Selection (for non-auto assignment) */}
-            {assignmentType !== 'auto-weight' && (
-              <View style={styles.inputContainer}>
+            {/* Member Selection (for all assignment types) */}
+            <View style={styles.inputContainer}>
                 <ThemedText style={styles.inputLabel}>
-                  {assignmentType === 'single' ? 'Select Member' : 'Select Members'}
+                  {assignmentType === 'auto-weight' ? 'Select Eligible Members (random selection)' :
+                   assignmentType === 'single' ? 'Select Member' : 'Select Members'}
                 </ThemedText>
                 <View style={styles.memberSelector}>
                   {profiles.filter((m: any) => m.profile_type === 'kid').map((member: any) => {
@@ -754,7 +859,6 @@ export default function GuildMasterScreen() {
                   Numbers show current workload (sum of quest difficulty)
                 </ThemedText>
               </View>
-            )}
 
             <TouchableOpacity 
               style={[styles.submitButton, createChoreMutation.isPending && styles.submitButtonDisabled]}
@@ -770,7 +874,7 @@ export default function GuildMasterScreen() {
 
         {/* Existing Quests */}
         <View style={styles.questsSection}>
-          <ThemedText style={styles.sectionTitle}>Active Chores</ThemedText>
+          <ThemedText style={styles.sectionTitle}>⚔️ Active Quests</ThemedText>
           
           {choresLoading ? (
             <View style={styles.loadingContainer}>
@@ -826,28 +930,98 @@ export default function GuildMasterScreen() {
           )}
         </View>
 
-        {/* Today's Chore Instances */}
-        <View style={styles.questsSection}>
-          <ThemedText style={styles.sectionTitle}>Today's Assignments</ThemedText>
-          <ThemedText style={styles.sectionSubtitle}>
-            All household members' chores for today
+        {/* Daily Chore Instances */}
+        <View style={styles.questsSection} className="mx-4 mb-6">
+          <ThemedText style={styles.sectionTitle} className="text-xl font-bold mb-4">📅 Daily Quest Assignments</ThemedText>
+          
+          {/* Day Navigation */}
+          <View style={styles.dayNavigation} className="flex-row justify-between mb-4 bg-card p-2 rounded-2xl shadow-sm">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayName, index) => {
+              const date = new Date();
+              const currentDay = date.getDay();
+              const daysFromToday = index - currentDay;
+              const targetDate = new Date(date);
+              targetDate.setDate(date.getDate() + daysFromToday);
+              
+              const isSelected = targetDate.toDateString() === selectedDate.toDateString();
+              const isToday = targetDate.toDateString() === new Date().toDateString();
+              
+              return (
+                <TouchableOpacity
+                  key={dayName}
+                  style={[
+                    styles.dayButton,
+                    isSelected && styles.dayButtonSelected,
+                    isToday && styles.dayButtonToday
+                  ]}
+                  className={`flex-1 p-3 mx-1 rounded-xl items-center transition-all duration-200 ${
+                    isSelected 
+                      ? 'bg-primary shadow-md transform scale-105' 
+                      : isToday 
+                        ? 'bg-success/20 border border-success' 
+                        : 'bg-gray-50'
+                  }`}
+                  onPress={() => {
+                    setSelectedDate(targetDate);
+                    setSelectedDateString(targetDate.toISOString().split('T')[0]);
+                  }}
+                >
+                  <ThemedText style={[
+                    styles.dayButtonText,
+                    isSelected && styles.dayButtonTextSelected,
+                    isToday && styles.dayButtonTextToday
+                  ]} className={`text-xs font-semibold mb-1 ${
+                    isSelected 
+                      ? 'text-white' 
+                      : isToday 
+                        ? 'text-success' 
+                        : 'text-gray-600'
+                  }`}>
+                    {dayName}
+                  </ThemedText>
+                  <ThemedText style={[
+                    styles.dayButtonDate,
+                    isSelected && styles.dayButtonDateSelected,
+                    isToday && styles.dayButtonDateToday
+                  ]} className={`text-lg font-bold ${
+                    isSelected 
+                      ? 'text-white' 
+                      : isToday 
+                        ? 'text-success' 
+                        : 'text-gray-800'
+                  }`}>
+                    {targetDate.getDate()}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          
+          <ThemedText style={styles.sectionSubtitle} className="text-sm text-gray-600 mb-4">
+            All household members' chores for {selectedDate.toLocaleDateString('en-US', { 
+              weekday: 'long', 
+              month: 'short', 
+              day: 'numeric' 
+            })}
           </ThemedText>
           
-          {instancesLoading ? (
-            <View style={styles.loadingContainer}>
-              <ThemedText style={styles.loadingText}>Loading today's assignments...</ThemedText>
+          {dailyInstancesLoading ? (
+            <View style={styles.loadingContainer} className="p-8 items-center">
+              <ThemedText style={styles.loadingText} className="text-gray-500">Loading assignments...</ThemedText>
             </View>
-          ) : todaysChoreInstances.length === 0 ? (
-            <View style={styles.emptyState}>
-              <ThemedText style={styles.emptyText}>No chores assigned for today.</ThemedText>
+          ) : dailyChoreInstances.filter((instance: any) => !instance.week_identifier).length === 0 ? (
+            <View style={styles.emptyState} className="p-8 items-center bg-card rounded-2xl">
+              <ThemedText style={styles.emptyText} className="text-gray-500 text-center">No chores assigned for this day.</ThemedText>
             </View>
           ) : (
-            todaysChoreInstances.map((instance: any) => (
-              <View key={instance.id} style={styles.choreInstanceCard}>
-                <View style={styles.choreHeader}>
-                  <View style={styles.choreInfo}>
-                    <View style={styles.choreNameRow}>
-                      <ThemedText style={styles.choreName}>
+            dailyChoreInstances
+              .filter((instance: any) => !instance.week_identifier)
+              .map((instance: any) => (
+              <View key={instance.id} style={styles.choreInstanceCard} className="bg-card rounded-2xl p-4 mb-3 shadow-sm border border-gray-100">
+                <View style={styles.choreHeader} className="flex-row justify-between items-start mb-3">
+                  <View style={styles.choreInfo} className="flex-1">
+                    <View style={styles.choreNameRow} className="flex-row justify-between items-center mb-2">
+                      <ThemedText style={styles.choreName} className="text-lg font-semibold flex-1 mr-3">
                         {instance.chores?.title || 'Untitled Chore'}
                       </ThemedText>
                       <View style={[
@@ -855,24 +1029,30 @@ export default function GuildMasterScreen() {
                         instance.status === 'completed' ? styles.statusCompleted :
                         instance.status === 'pending' ? styles.statusPending :
                         styles.statusOverdue
-                      ]}>
-                        <ThemedText style={styles.statusText}>
+                      ]} className={`px-3 py-1 rounded-full ${
+                        instance.status === 'completed' 
+                          ? 'bg-success' 
+                          : instance.status === 'pending' 
+                            ? 'bg-orange-500' 
+                            : 'bg-red-500'
+                      }`}>
+                        <ThemedText style={styles.statusText} className="text-white text-xs font-semibold">
                           {instance.status.charAt(0).toUpperCase() + instance.status.slice(1)}
                         </ThemedText>
                       </View>
                     </View>
                     
-                    <View style={styles.assignmentInfo}>
-                      <ThemedText style={styles.assigneeText}>
+                    <View style={styles.assignmentInfo} className="space-y-1">
+                      <ThemedText style={styles.assigneeText} className="text-sm text-gray-600">
                         👤 Assigned to: {instance.assigned_to_profile?.display_name || 'Unknown'}
                       </ThemedText>
                       {instance.status === 'completed' && instance.completed_by_profile && (
-                        <ThemedText style={styles.completedByText}>
+                        <ThemedText style={styles.completedByText} className="text-sm text-success">
                           ✅ Completed by: {instance.completed_by_profile.display_name}
                         </ThemedText>
                       )}
                       {instance.completed_at && (
-                        <ThemedText style={styles.completedAtText}>
+                        <ThemedText style={styles.completedAtText} className="text-xs text-gray-500">
                           🕒 Completed: {new Date(instance.completed_at).toLocaleTimeString()}
                         </ThemedText>
                       )}
@@ -888,6 +1068,11 @@ export default function GuildMasterScreen() {
                       <ThemedText style={styles.choreType}>
                         📅 {instance.chores?.chore_type || 'daily'}
                       </ThemedText>
+                      {instance.chores?.assignment_strategy === 'all' && (
+                        <ThemedText style={styles.groupIndicator}>
+                          👥 Group Chore
+                        </ThemedText>
+                      )}
                       <ThemedText style={styles.chorePoints}>
                         ⭐ {instance.chores?.point_value || 0} points
                       </ThemedText>
@@ -896,18 +1081,9 @@ export default function GuildMasterScreen() {
                           🏆 Earned: {instance.points_awarded} points
                         </ThemedText>
                       )}
-                    </View>
-
-                    {/* Debug info for development */}
-                    <View style={styles.debugInfo}>
-                      <ThemedText style={styles.debugText}>Instance ID: {instance.id}</ThemedText>
-                      <ThemedText style={styles.debugText}>Due: {new Date(instance.due_date).toLocaleString()}</ThemedText>
-                      {instance.week_identifier && (
-                        <ThemedText style={styles.debugText}>Week: {instance.week_identifier}</ThemedText>
-                      )}
-                      {instance.generation_batch_id && (
-                        <ThemedText style={styles.debugText}>Batch: {instance.generation_batch_id}</ThemedText>
-                      )}
+                      <ThemedText style={styles.choreDifficulty}>
+                        Difficulty: {renderDifficultyStars(instance.chores?.weight)}
+                      </ThemedText>
                     </View>
                   </View>
                 </View>
@@ -916,85 +1092,225 @@ export default function GuildMasterScreen() {
           )}
         </View>
 
-        {/* Household Overview */}
-        <View style={styles.overviewSection}>
-          <ThemedText style={styles.sectionTitle}>Guild Overview</ThemedText>
+        {/* Weekly Chore Instances */}
+        <View style={styles.questsSection}>
+          <ThemedText style={styles.sectionTitle}>🗓️ Weekly Quest Assignments</ThemedText>
+          <ThemedText style={styles.sectionSubtitle}>
+            All household members' weekly chores for this week
+          </ThemedText>
           
-          <View style={styles.overviewCard}>
-            <View style={styles.overviewRow}>
-              <ThemedText style={styles.overviewLabel}>Total Active Chores:</ThemedText>
-              <ThemedText style={styles.overviewValue}>{householdChores.length}</ThemedText>
+          {weeklyInstancesLoading ? (
+            <View style={styles.loadingContainer}>
+              <ThemedText style={styles.loadingText}>Loading weekly assignments...</ThemedText>
             </View>
-            <View style={styles.overviewRow}>
-              <ThemedText style={styles.overviewLabel}>Guild Members:</ThemedText>
-              <ThemedText style={styles.overviewValue}>{profiles.length}</ThemedText>
+          ) : weeklyChoreInstances.length === 0 ? (
+            <View style={styles.emptyState}>
+              <ThemedText style={styles.emptyText}>No weekly chores assigned.</ThemedText>
             </View>
-            <View style={styles.overviewRow}>
-              <ThemedText style={styles.overviewLabel}>Completed Today:</ThemedText>
-              <ThemedText style={styles.overviewValue}>{completedToday}</ThemedText>
+          ) : (
+            weeklyChoreInstances
+              .map((instance: any) => (
+                <View key={instance.id} style={styles.choreInstanceCard}>
+                  <View style={styles.choreHeader}>
+                    <View style={styles.choreInfo}>
+                      <View style={styles.choreNameRow}>
+                        <ThemedText style={styles.choreName}>
+                          {instance.chores?.title || 'Untitled Chore'}
+                        </ThemedText>
+                        <View style={[
+                          styles.statusBadge,
+                          instance.status === 'completed' ? styles.statusCompleted :
+                          instance.status === 'pending' ? styles.statusPending :
+                          styles.statusOverdue
+                        ]}>
+                          <ThemedText style={styles.statusText}>
+                            {instance.status.charAt(0).toUpperCase() + instance.status.slice(1)}
+                          </ThemedText>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.assignmentInfo}>
+                        <ThemedText style={styles.assigneeText}>
+                          👤 Assigned to: {instance.assigned_to_profile?.display_name || 'Unknown'}
+                        </ThemedText>
+                        {instance.status === 'completed' && instance.completed_by_profile && (
+                          <ThemedText style={styles.completedByText}>
+                            ✅ Completed by: {instance.completed_by_profile.display_name}
+                          </ThemedText>
+                        )}
+                        {instance.completed_at && (
+                          <ThemedText style={styles.completedAtText}>
+                            🕒 Completed: {new Date(instance.completed_at).toLocaleTimeString()}
+                          </ThemedText>
+                        )}
+                      </View>
+
+                      {instance.chores?.description && (
+                        <ThemedText style={styles.choreDescription}>
+                          {instance.chores.description}
+                        </ThemedText>
+                      )}
+                      
+                      <View style={styles.choreDetails}>
+                        <ThemedText style={styles.choreType}>
+                          📅 Weekly (Due: {new Date(instance.due_date).toLocaleDateString()})
+                        </ThemedText>
+                        {instance.chores?.assignment_strategy === 'all' && (
+                          <ThemedText style={styles.groupIndicator}>
+                            👥 Group Chore
+                          </ThemedText>
+                        )}
+                        <ThemedText style={styles.chorePoints}>
+                          ⭐ {instance.chores?.point_value || 0} points
+                        </ThemedText>
+                        {instance.points_awarded > 0 && (
+                          <ThemedText style={styles.pointsAwarded}>
+                            🏆 Earned: {instance.points_awarded} points
+                          </ThemedText>
+                        )}
+                        <ThemedText style={styles.choreDifficulty}>
+                          Difficulty: {renderDifficultyStars(instance.chores?.weight)}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              ))
+          )}
+        </View>
+
+        {/* Household Overview */}
+        <View style={styles.overviewSection} className="mx-4 mb-32 mt-6">
+          <ThemedText style={styles.sectionTitle} className="text-xl font-bold mb-4">🏰 Guild Overview</ThemedText>
+          
+          <View style={styles.overviewCard} className="bg-card rounded-2xl p-5 shadow-lg">
+            <View style={styles.overviewRow} className="flex-row justify-between items-center py-4 border-b border-gray-100">
+              <ThemedText style={styles.overviewLabel} className="text-base text-gray-600">Total Active Chores:</ThemedText>
+              <ThemedText style={styles.overviewValue} className="text-base font-bold text-primary">{householdChores.length}</ThemedText>
+            </View>
+            <View style={styles.overviewRow} className="flex-row justify-between items-center py-4 border-b border-gray-100">
+              <ThemedText style={styles.overviewLabel} className="text-base text-gray-600">Guild Members:</ThemedText>
+              <ThemedText style={styles.overviewValue} className="text-base font-bold text-primary">{profiles.length}</ThemedText>
+            </View>
+            <View style={styles.overviewRow} className="flex-row justify-between items-center py-4">
+              <ThemedText style={styles.overviewLabel} className="text-base text-gray-600">Completed Today:</ThemedText>
+              <ThemedText style={styles.overviewValue} className="text-base font-bold text-success">{completedToday}</ThemedText>
             </View>
           </View>
         </View>
-      </ScrollView>
-    </ThemedView>
+        </ScrollView>
+      </ThemedView>
+    </SafeAreaView>
+  </ThemedBackground>
   );
 }
 
-const styles = StyleSheet.create({
+// Dynamic styles that use theme colors
+const createStyles = (colors: {
+  primaryColor: string;
+  backgroundColor: string;
+  backgroundSecondary: string;
+  backgroundCard: string;
+  textColor: string;
+  textSecondary: string;
+  textMuted: string;
+  borderColor: string;
+  successColor: string;
+  errorColor: string;
+}) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    // backgroundColor will be set dynamically via theme
   },
   scrollView: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   header: {
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingTop: 40,
+    paddingBottom: 30,
+    alignItems: 'center',
+  },
+  headerCard: {
+    backgroundColor: colors.backgroundCard,
+    borderRadius: 20,
+    padding: 20,
+    marginHorizontal: 4,
+    shadowColor: colors.textMuted,
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  headerContent: {
     alignItems: 'center',
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 4,
+    color: colors.textColor,
+    marginBottom: 6,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
+    marginBottom: 8,
+  },
+  headerStats: {
+    fontSize: 14,
+    color: colors.textMuted,
+    textAlign: 'center',
+    fontStyle: 'italic',
   },
   createButton: {
-    backgroundColor: '#34C759',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: colors.successColor,
+    borderRadius: 16,
+    padding: 18,
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
+    marginHorizontal: 4,
+    shadowColor: colors.successColor,
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 6,
+  },
+  createButtonActive: {
+    backgroundColor: colors.errorColor,
+    shadowColor: colors.errorColor,
   },
   createButtonText: {
-    color: 'white',
+    color: 'white', // Keep white text on success color button
     fontSize: 16,
     fontWeight: '600',
   },
   createForm: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
+    padding: 16,
+    marginBottom: 24,
+    marginHorizontal: 4,
+    shadowColor: colors.textColor, // Use text color for shadow
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
     elevation: 4,
   },
   formTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 20,
     textAlign: 'center',
   },
@@ -1004,16 +1320,16 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 8,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#e1e5e9',
+    borderColor: colors.borderColor,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    backgroundColor: '#fafbfc',
+    backgroundColor: colors.backgroundSecondary,
   },
   textArea: {
     height: 80,
@@ -1025,20 +1341,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   memberButton: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.backgroundSecondary,
     borderWidth: 1,
-    borderColor: '#e1e5e9',
+    borderColor: colors.borderColor,
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
   memberButtonSelected: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
+    backgroundColor: colors.successColor,
+    borderColor: colors.successColor,
   },
   memberButtonText: {
     fontSize: 14,
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   memberButtonTextSelected: {
     color: 'white',
@@ -1049,26 +1365,26 @@ const styles = StyleSheet.create({
   },
   frequencyButton: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.backgroundSecondary,
     borderWidth: 1,
-    borderColor: '#e1e5e9',
+    borderColor: colors.borderColor,
     borderRadius: 8,
     padding: 12,
     alignItems: 'center',
   },
   frequencyButtonSelected: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
+    backgroundColor: colors.successColor,
+    borderColor: colors.successColor,
   },
   frequencyButtonText: {
     fontSize: 16,
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   frequencyButtonTextSelected: {
     color: 'white',
   },
   submitButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: colors.successColor,
     borderRadius: 8,
     padding: 16,
     alignItems: 'center',
@@ -1080,26 +1396,27 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   questsSection: {
-    marginBottom: 20,
+    marginBottom: 32,
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 16,
   },
   choreCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
+    padding: 12,
+    marginBottom: 16,
+    marginHorizontal: 4,
+    shadowColor: colors.textColor,
     shadowOffset: {
       width: 0,
       height: 1,
     },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
     elevation: 2,
   },
   choreHeader: {
@@ -1114,7 +1431,7 @@ const styles = StyleSheet.create({
   choreName: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   choreNameRow: {
@@ -1125,15 +1442,15 @@ const styles = StyleSheet.create({
   },
   choreDescription: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     marginBottom: 8,
   },
   choreAssignee: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   choreXP: {
-    backgroundColor: '#34C759',
+    backgroundColor: colors.successColor,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -1145,7 +1462,7 @@ const styles = StyleSheet.create({
   },
   choreDesc: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     marginBottom: 12,
   },
   choreFooter: {
@@ -1158,12 +1475,12 @@ const styles = StyleSheet.create({
   },
   choreFreq: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   choreLastDone: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   deleteButton: {
     padding: 8,
@@ -1175,19 +1492,21 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   overviewSection: {
-    marginBottom: 100,
+    marginBottom: 120,
+    marginTop: 20,
   },
   overviewCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
-    padding: 20,
-    shadowColor: '#000',
+    padding: 16,
+    marginHorizontal: 4,
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
     elevation: 3,
   },
   overviewRow: {
@@ -1196,16 +1515,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f3f4',
+    borderBottomColor: colors.borderColor,
   },
   overviewLabel: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   overviewValue: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   loadingContainer: {
     padding: 40,
@@ -1213,7 +1532,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   emptyState: {
@@ -1222,7 +1541,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 24,
   },
@@ -1233,21 +1552,21 @@ const styles = StyleSheet.create({
   },
   difficultyButton: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.backgroundSecondary,
     borderWidth: 1,
-    borderColor: '#e1e5e9',
+    borderColor: colors.borderColor,
     borderRadius: 8,
     padding: 12,
     alignItems: 'center',
   },
   difficultyButtonSelected: {
-    backgroundColor: '#34C759',
-    borderColor: '#34C759',
+    backgroundColor: colors.successColor,
+    borderColor: colors.successColor,
   },
   difficultyText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 2,
   },
   difficultyTextSelected: {
@@ -1255,7 +1574,7 @@ const styles = StyleSheet.create({
   },
   difficultySubtext: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   questTypeSelector: {
     flexDirection: 'row',
@@ -1281,7 +1600,7 @@ const styles = StyleSheet.create({
   },
   questTypeText: {
     fontSize: 14,
-    color: '#2c3e50',
+    color: colors.textColor,
     fontWeight: '500',
   },
   questTypeTextSelected: {
@@ -1307,7 +1626,7 @@ const styles = StyleSheet.create({
   },
   weekdayText: {
     fontSize: 12,
-    color: '#2c3e50',
+    color: colors.textColor,
     fontWeight: '500',
   },
   weekdayTextSelected: {
@@ -1315,7 +1634,7 @@ const styles = StyleSheet.create({
   },
   inputHint: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     marginTop: 4,
   },
   assignmentTypeSelector: {
@@ -1335,7 +1654,7 @@ const styles = StyleSheet.create({
   assignmentTypeLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   assignmentTypeLabelSelected: {
@@ -1343,7 +1662,7 @@ const styles = StyleSheet.create({
   },
   assignmentTypeDesc: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   assignmentTypeDescSelected: {
     color: 'rgba(255, 255, 255, 0.8)',
@@ -1367,7 +1686,7 @@ const styles = StyleSheet.create({
   },
   toggleText: {
     fontSize: 14,
-    color: '#2c3e50',
+    color: colors.textColor,
     fontWeight: '500',
   },
   toggleTextActive: {
@@ -1387,7 +1706,7 @@ const styles = StyleSheet.create({
   },
   workloadText: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   workloadTextSelected: {
@@ -1404,7 +1723,7 @@ const styles = StyleSheet.create({
   smartAssignmentTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   smartAssignmentText: {
@@ -1414,7 +1733,7 @@ const styles = StyleSheet.create({
   },
   smartAssignmentWorkload: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     fontWeight: '400',
   },
   // New styles for enhanced quest creation
@@ -1449,7 +1768,7 @@ const styles = StyleSheet.create({
   weekText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   weekTextSelected: {
     color: 'white',
@@ -1472,7 +1791,7 @@ const styles = StyleSheet.create({
   timingText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 2,
   },
   timingTextSelected: {
@@ -1480,7 +1799,7 @@ const styles = StyleSheet.create({
   },
   timingDesc: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   dayTypeSelector: {
     flexDirection: 'row',
@@ -1504,7 +1823,7 @@ const styles = StyleSheet.create({
   dayTypeText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   dayTypeTextSelected: {
     color: 'white',
@@ -1512,15 +1831,15 @@ const styles = StyleSheet.create({
   sectionSubtitle: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 12,
   },
   choreInstanceCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#000',
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 1,
@@ -1556,7 +1875,7 @@ const styles = StyleSheet.create({
   assigneeText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   completedByText: {
     fontSize: 12,
@@ -1576,9 +1895,21 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#495057',
   },
+  groupIndicator: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FF6B6B',
+    marginTop: 2,
+  },
   chorePoints: {
     fontSize: 12,
     color: '#007AFF',
+    marginTop: 2,
+  },
+  choreDifficulty: {
+    fontSize: 12,
+    color: '#f39c12',
+    fontWeight: '500',
     marginTop: 2,
   },
   pointsAwarded: {
@@ -1597,5 +1928,51 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#6c757d',
     fontFamily: 'monospace',
+  },
+  dayNavigation: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  dayButton: {
+    flex: 1,
+    alignItems: 'center',
+    padding: 8,
+    marginHorizontal: 2,
+    borderRadius: 8,
+    backgroundColor: '#f8f9fa',
+    borderWidth: 1,
+    borderColor: '#e1e5e9',
+  },
+  dayButtonSelected: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF',
+  },
+  dayButtonToday: {
+    backgroundColor: '#fff3cd',
+    borderColor: '#ffc107',
+  },
+  dayButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textColor,
+  },
+  dayButtonTextSelected: {
+    color: 'white',
+  },
+  dayButtonTextToday: {
+    color: '#856404',
+  },
+  dayButtonDate: {
+    fontSize: 10,
+    color: '#6c757d',
+    marginTop: 2,
+  },
+  dayButtonDateSelected: {
+    color: 'white',
+  },
+  dayButtonDateToday: {
+    color: '#856404',
   },
 });
