@@ -131,86 +131,144 @@ export default function HouseholdSettingsScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.container}>
-        <ThemedText style={styles.loadingText}>Loading household settings...</ThemedText>
+      <ThemedView style={styles.container} className="flex-1 bg-gradient-to-br from-blue-50 to-indigo-100 justify-center items-center">
+        <View className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
+          <View className="items-center">
+            <ThemedText className="text-2xl mb-4">⏳</ThemedText>
+            <ThemedText style={styles.loadingText} className="text-lg font-semibold text-gray-700">
+              Loading household settings...
+            </ThemedText>
+          </View>
+        </View>
       </ThemedView>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={styles.container} className="flex-1 bg-gradient-to-br from-blue-50 to-indigo-100">
       {/* Back Button */}
       <TouchableOpacity
         style={styles.backButton}
+        className="absolute top-12 left-5 z-10 p-3 rounded-2xl bg-white shadow-lg border border-gray-200"
         onPress={() => router.back()}
       >
-        <ThemedText style={styles.backButtonText}>← Back</ThemedText>
+        <ThemedText style={styles.backButtonText} className="text-lg font-semibold text-blue-600">
+          ← Back
+        </ThemedText>
       </TouchableOpacity>
 
-      <ScrollView style={styles.scrollView}>
+      <ScrollView style={styles.scrollView} className="flex-1 px-5" contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 100 : 80, paddingBottom: 50 }}>
         {/* Household Info */}
         {household && (
-          <View style={styles.section}>
-            <ThemedText style={styles.sectionTitle}>🏰 Household</ThemedText>
-            <View style={styles.card}>
-              <ThemedText style={styles.householdName}>{household.name}</ThemedText>
+          <View style={styles.section} className="mb-8">
+            <ThemedText style={styles.sectionTitle} className="text-2xl font-bold text-gray-800 mb-4">
+              🏰 Household
+            </ThemedText>
+            <View style={styles.card} className="bg-white rounded-3xl p-6 shadow-xl border border-gray-100">
+              <ThemedText style={styles.householdName} className="text-3xl font-bold text-center mb-6 text-gray-800">
+                {household.name}
+              </ThemedText>
               
-              <View style={styles.inviteCodeContainer}>
-                <ThemedText style={styles.inviteLabel}>Invite Code:</ThemedText>
-                <View style={styles.inviteCodeBox}>
-                  <ThemedText style={styles.inviteCode}>{household.invite_code}</ThemedText>
+              <View style={styles.inviteCodeContainer} className="items-center mb-6">
+                <ThemedText style={styles.inviteLabel} className="text-lg font-semibold text-gray-600 mb-3">
+                  📨 Invite Code:
+                </ThemedText>
+                <View style={styles.inviteCodeBox} className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-400 rounded-2xl px-6 py-4 shadow-sm">
+                  <ThemedText style={styles.inviteCode} className="text-3xl font-bold text-green-600 tracking-wider">
+                    {household.invite_code}
+                  </ThemedText>
                 </View>
               </View>
               
-              <TouchableOpacity style={styles.shareButton} onPress={handleShareInviteCode}>
-                <ThemedText style={styles.shareButtonText}>📤 Share Invite Code</ThemedText>
+              <TouchableOpacity 
+                style={styles.shareButton} 
+                className="bg-gradient-to-r from-blue-500 to-indigo-600 p-4 rounded-2xl items-center mb-4 shadow-lg active:scale-95 transition-transform"
+                onPress={handleShareInviteCode}
+              >
+                <ThemedText style={styles.shareButtonText} className="text-white text-lg font-bold">
+                  📤 Share Invite Code
+                </ThemedText>
               </TouchableOpacity>
               
-              <ThemedText style={styles.helperText}>
-                Use this code to add this household to other devices
-              </ThemedText>
+              <View className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                <ThemedText style={styles.helperText} className="text-center text-sm text-blue-700 leading-5">
+                  💡 Use this code to add this household to other devices and invite family members
+                </ThemedText>
+              </View>
             </View>
           </View>
         )}
 
         {/* Family Profiles */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <ThemedText style={styles.sectionTitle}>👥 Family Profiles</ThemedText>
-            <TouchableOpacity style={styles.addButton} onPress={handleAddKidProfile}>
-              <ThemedText style={styles.addButtonText}>+ Add Kid</ThemedText>
+        <View style={styles.section} className="mb-8">
+          <View style={styles.sectionHeader} className="flex-row justify-between items-center mb-4">
+            <ThemedText style={styles.sectionTitle} className="text-2xl font-bold text-gray-800">
+              👥 Family Profiles
+            </ThemedText>
+            <TouchableOpacity 
+              style={styles.addButton} 
+              className="bg-gradient-to-r from-green-500 to-emerald-600 px-5 py-3 rounded-2xl shadow-lg active:scale-95 transition-transform"
+              onPress={handleAddKidProfile}
+            >
+              <ThemedText style={styles.addButtonText} className="text-white text-sm font-bold">
+                + Add Kid
+              </ThemedText>
             </TouchableOpacity>
           </View>
 
           {profiles.map((profile) => (
-            <View key={profile.id} style={styles.profileCard}>
-              <View style={styles.profileInfo}>
-                <ThemedText style={styles.profileAvatar}>{profile.avatar_emoji}</ThemedText>
-                <View style={styles.profileDetails}>
-                  <View style={styles.profileNameRow}>
-                    <ThemedText style={styles.profileName}>{profile.display_name}</ThemedText>
-                    {profile.role === 'admin' && <ThemedText style={styles.crown}>👑</ThemedText>}
-                  </View>
-                  <ThemedText style={styles.profileType}>
-                    {profile.profile_type === 'parent' ? 'Parent' : 'Kid'} 
-                    {profile.pin_hash ? ' • Has PIN' : ' • No PIN'}
+            <View key={profile.id} style={styles.profileCard} className="bg-white rounded-2xl p-5 mb-4 flex-row justify-between items-center shadow-lg border border-gray-100">
+              <View style={styles.profileInfo} className="flex-row items-center flex-1">
+                <View className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl items-center justify-center mr-4 shadow-sm">
+                  <ThemedText style={styles.profileAvatar} className="text-3xl">
+                    {profile.avatar_emoji}
                   </ThemedText>
+                </View>
+                <View style={styles.profileDetails} className="flex-1">
+                  <View style={styles.profileNameRow} className="flex-row items-center mb-1">
+                    <ThemedText style={styles.profileName} className="text-xl font-bold text-gray-800">
+                      {profile.display_name}
+                    </ThemedText>
+                    {profile.role === 'admin' && (
+                      <View className="ml-2 bg-yellow-100 px-2 py-1 rounded-full">
+                        <ThemedText style={styles.crown} className="text-lg">👑</ThemedText>
+                      </View>
+                    )}
+                  </View>
+                  <View className="flex-row items-center">
+                    <View className={`px-3 py-1 rounded-full mr-2 ${profile.profile_type === 'parent' ? 'bg-purple-100' : 'bg-green-100'}`}>
+                      <ThemedText className={`text-xs font-semibold ${profile.profile_type === 'parent' ? 'text-purple-700' : 'text-green-700'}`}>
+                        {profile.profile_type === 'parent' ? 'Parent' : 'Kid'}
+                      </ThemedText>
+                    </View>
+                    <View className={`px-3 py-1 rounded-full ${profile.pin_hash ? 'bg-blue-100' : 'bg-gray-100'}`}>
+                      <ThemedText className={`text-xs font-semibold ${profile.pin_hash ? 'text-blue-700' : 'text-gray-600'}`}>
+                        {profile.pin_hash ? '🔒 Has PIN' : '🔓 No PIN'}
+                      </ThemedText>
+                    </View>
+                  </View>
                 </View>
               </View>
 
               {profile.profile_type === 'kid' && (
-                <View style={styles.profileActions}>
+                <View style={styles.profileActions} className="flex-row">
                   <TouchableOpacity
                     style={styles.editButton}
+                    className="bg-blue-500 px-4 py-2 rounded-xl mr-2 shadow-sm active:scale-95 transition-transform"
                     onPress={() => handleEditProfile(profile)}
                   >
-                    <ThemedText style={styles.editButtonText}>Edit</ThemedText>
+                    <ThemedText style={styles.editButtonText} className="text-white text-sm font-semibold">
+                      ✏️ Edit
+                    </ThemedText>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.deleteButton}
+                    className="bg-red-500 px-4 py-2 rounded-xl shadow-sm active:scale-95 transition-transform"
                     onPress={() => handleDeleteProfile(profile)}
                   >
-                    <ThemedText style={styles.deleteButtonText}>Delete</ThemedText>
+                    <ThemedText style={styles.deleteButtonText} className="text-white text-sm font-semibold">
+                      🗑️ Delete
+                    </ThemedText>
                   </TouchableOpacity>
                 </View>
               )}
@@ -219,25 +277,38 @@ export default function HouseholdSettingsScreen() {
         </View>
 
         {/* Household Actions */}
-        <View style={styles.section}>
-          <ThemedText style={styles.sectionTitle}>⚙️ Household Settings</ThemedText>
+        <View style={styles.section} className="mb-8">
+          <ThemedText style={styles.sectionTitle} className="text-2xl font-bold text-gray-800 mb-4">
+            ⚙️ Household Settings
+          </ThemedText>
           
-          <TouchableOpacity style={styles.actionButton}>
-            <ThemedText style={styles.actionButtonText}>✏️ Edit Household Name</ThemedText>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            className="bg-white p-5 rounded-2xl mb-4 border border-gray-200 shadow-sm active:scale-95 transition-transform"
+          >
+            <ThemedText style={styles.actionButtonText} className="text-lg font-semibold text-gray-700 text-center">
+              ✏️ Edit Household Name
+            </ThemedText>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionButton}>
-            <ThemedText style={styles.actionButtonText}>🔄 Generate New Invite Code</ThemedText>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            className="bg-white p-5 rounded-2xl mb-4 border border-gray-200 shadow-sm active:scale-95 transition-transform"
+          >
+            <ThemedText style={styles.actionButtonText} className="text-lg font-semibold text-gray-700 text-center">
+              🔄 Generate New Invite Code
+            </ThemedText>
           </TouchableOpacity>
           
-          <TouchableOpacity style={[styles.actionButton, styles.dangerButton]}>
-            <ThemedText style={[styles.actionButtonText, styles.dangerText]}>
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.dangerButton]}
+            className="bg-red-50 p-5 rounded-2xl border-2 border-red-300 shadow-sm active:scale-95 transition-transform"
+          >
+            <ThemedText style={[styles.actionButtonText, styles.dangerText]} className="text-lg font-semibold text-red-600 text-center">
               ⚠️ Delete Household
             </ThemedText>
           </TouchableOpacity>
         </View>
-
-        <View style={styles.bottomPadding} />
       </ScrollView>
     </ThemedView>
   );

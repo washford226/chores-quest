@@ -156,14 +156,18 @@ export default function ParentSignUpScreen() {
     <KeyboardAvoidingView 
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      className="flex-1 bg-gradient-to-br from-orange-50 via-amber-50 to-yellow-100"
     >
-      <ThemedView style={styles.container}>
+      <ThemedView style={styles.container} className="flex-1">
         {/* Back Button */}
         <TouchableOpacity
           style={styles.backButton}
+          className="absolute top-12 left-5 z-10 p-3 rounded-2xl bg-white shadow-lg border border-gray-200"
           onPress={() => router.back()}
         >
-          <ThemedText style={styles.backButtonText}>← Back</ThemedText>
+          <ThemedText style={styles.backButtonText} className="text-lg font-semibold text-orange-600">
+            ← Back
+          </ThemedText>
         </TouchableOpacity>
 
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -173,48 +177,59 @@ export default function ParentSignUpScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <ThemedView style={styles.form}>
-              <View style={styles.iconContainer}>
-                <ThemedText style={styles.icon}>🏰</ThemedText>
+            <ThemedView style={styles.form} className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
+              <View style={styles.iconContainer} className="items-center mb-6">
+                <View className="w-24 h-24 bg-gradient-to-br from-orange-100 to-amber-100 rounded-full items-center justify-center shadow-lg">
+                  <ThemedText style={styles.icon} className="text-5xl">🏰</ThemedText>
+                </View>
               </View>
               
-              <ThemedText style={styles.title}>
-                Create Your Household
+              <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
+                🌟 Create Your Household
               </ThemedText>
-              <ThemedText style={styles.subtitle}>
-                Start your family's adventure together
+              <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
+                Start your family's adventure together and build lasting memories
               </ThemedText>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Your Name</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                👤 Your Name
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-orange-400 focus:bg-white transition-colors"
                 placeholder="Enter your name (e.g., Mom, Dad)"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={parentName}
                 onChangeText={setParentName}
                 autoCapitalize="words"
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Household Name</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                🏠 Household Name
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-orange-400 focus:bg-white transition-colors"
                 placeholder="Enter household name (e.g., The Smith Family)"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={householdName}
                 onChangeText={setHouseholdName}
                 autoCapitalize="words"
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Email Address</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                📧 Email Address
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-orange-400 focus:bg-white transition-colors"
                 placeholder="Enter your email address"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -223,12 +238,15 @@ export default function ParentSignUpScreen() {
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Password</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                🔒 Password
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-orange-400 focus:bg-white transition-colors"
                 placeholder="Enter your password (min 6 characters)"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -236,12 +254,15 @@ export default function ParentSignUpScreen() {
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Confirm Password</ThemedText>
+            <View style={styles.inputContainer} className="mb-6">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                🔐 Confirm Password
+              </ThemedText>
               <TextInput
                 style={styles.input}
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-lg focus:border-orange-400 focus:bg-white transition-colors"
                 placeholder="Re-enter your password"
-                placeholderTextColor="#999"
+                placeholderTextColor="#9CA3AF"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
@@ -249,40 +270,49 @@ export default function ParentSignUpScreen() {
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <ThemedText style={styles.inputLabel}>Parent PIN (4 digits)</ThemedText>
+            <View style={styles.inputContainer} className="mb-8">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
+                🔑 Parent PIN (4 digits)
+              </ThemedText>
               <TextInput
                 style={styles.input}
-                placeholder="Create a 4-digit PIN for parent mode"
-                placeholderTextColor="#999"
+                className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-xl text-center font-mono focus:border-orange-400 focus:bg-white transition-colors tracking-widest"
+                placeholder="••••"
+                placeholderTextColor="#9CA3AF"
                 value={parentPin}
                 onChangeText={setParentPin}
                 keyboardType="numeric"
                 maxLength={4}
                 secureTextEntry
               />
-              <ThemedText style={styles.helperText}>
-                You'll use this PIN to access parent features on any device
+              <ThemedText style={styles.helperText} className="text-sm text-gray-500 mt-3 text-center leading-5">
+                💡 You'll use this PIN to access parent features on any device
               </ThemedText>
             </View>
 
             <TouchableOpacity
               style={[styles.button, loading && styles.buttonDisabled]}
+              className={`p-5 rounded-2xl mb-6 shadow-xl active:scale-95 transition-all ${
+                loading 
+                  ? 'bg-gray-400' 
+                  : 'bg-gradient-to-r from-orange-500 to-amber-600'
+              }`}
               onPress={handleSignUp}
               disabled={loading}
             >
-              <ThemedText style={styles.buttonText}>
-                {loading ? 'Creating Household...' : 'Create Household'}
+              <ThemedText style={styles.buttonText} className="text-white text-center text-lg font-bold">
+                {loading ? '🏗️ Creating Household...' : '🚀 Create Household'}
               </ThemedText>
             </TouchableOpacity>
 
-            <View style={styles.linkContainer}>
+            <View style={styles.linkContainer} className="items-center">
               <TouchableOpacity
                 style={styles.linkButton}
+                className="items-center p-4 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 shadow-sm active:scale-95 transition-transform w-full"
                 onPress={() => router.push('/auth/parent-signin' as any)}
               >
-                <ThemedText style={styles.linkText}>
-                  Already have a household? Sign In
+                <ThemedText style={styles.linkText} className="text-blue-700 text-base font-semibold text-center">
+                  🔑 Already have a household? Sign In
                 </ThemedText>
               </TouchableOpacity>
             </View>

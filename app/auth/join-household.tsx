@@ -78,77 +78,118 @@ export default function JoinHouseholdScreen() {
     <KeyboardAvoidingView 
       style={styles.container} 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      className="flex-1 justify-center p-5 bg-gradient-to-br from-emerald-50 to-teal-100"
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ThemedView style={styles.container}>
-          <ThemedView style={styles.form}>
-            <View style={styles.iconContainer}>
-              <ThemedText style={styles.icon}>🔗</ThemedText>
+        <ThemedView style={styles.container} className="flex-1 justify-center">
+          <ThemedView style={styles.form} className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
+            <View style={styles.iconContainer} className="items-center mb-6">
+              <View className="w-24 h-24 bg-gradient-to-br from-emerald-100 to-teal-100 rounded-full items-center justify-center shadow-lg">
+                <ThemedText style={styles.icon} className="text-5xl">🔗</ThemedText>
+              </View>
             </View>
             
-            <ThemedText style={styles.title}>
-              Join a Household
+            <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
+              🏠 Join a Household
             </ThemedText>
-            <ThemedText style={styles.subtitle}>
-              Ask a parent for your household's 6-character code
+            <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
+              Ask a parent for your household's 6-character code to get started
             </ThemedText>
 
-            <View style={styles.codeInputContainer}>
-              <ThemedText style={styles.inputLabel}>Household Code</ThemedText>
-              <TextInput
-                style={styles.codeInput}
-                placeholder="ABC123"
-                placeholderTextColor="#999"
-                value={inviteCode}
-                onChangeText={(text) => setInviteCode(formatInviteCode(text))}
-                autoCapitalize="characters"
-                maxLength={6}
-              />
-              <ThemedText style={styles.helperText}>
-                Enter the 6-character code from your parent's device
+            <View style={styles.codeInputContainer} className="mb-8 items-center">
+              <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-4">
+                📝 Household Code
+              </ThemedText>
+              <View className="w-full relative">
+                <TextInput
+                  style={styles.codeInput}
+                  className="border-3 border-emerald-400 bg-emerald-50 rounded-2xl p-6 text-3xl text-center font-bold tracking-widest w-full shadow-sm focus:border-emerald-500 focus:bg-white transition-colors"
+                  placeholder="ABC123"
+                  placeholderTextColor="#9CA3AF"
+                  value={inviteCode}
+                  onChangeText={(text) => setInviteCode(formatInviteCode(text))}
+                  autoCapitalize="characters"
+                  maxLength={6}
+                />
+                {inviteCode.length > 0 && (
+                  <View className="absolute right-4 top-6">
+                    <ThemedText className="text-emerald-600 text-xl">✓</ThemedText>
+                  </View>
+                )}
+              </View>
+              <ThemedText style={styles.helperText} className="text-sm text-gray-500 text-center mt-3 leading-5">
+                💡 Enter the 6-character code from your parent's device
               </ThemedText>
             </View>
 
             <TouchableOpacity
               style={[styles.button, loading && styles.buttonDisabled]}
+              className={`p-5 rounded-2xl mb-6 shadow-lg active:scale-95 transition-all ${
+                loading 
+                  ? 'bg-gray-400' 
+                  : 'bg-gradient-to-r from-emerald-500 to-teal-600'
+              }`}
               onPress={handleJoinHousehold}
               disabled={loading}
             >
-              <ThemedText style={styles.buttonText}>
-                {loading ? 'Looking Up Household...' : 'Join Household'}
+              <ThemedText style={styles.buttonText} className="text-white text-center text-lg font-bold">
+                {loading ? '🔍 Looking Up Household...' : '🚀 Join Household'}
               </ThemedText>
             </TouchableOpacity>
 
             {/* Instructions */}
-            <View style={styles.instructions}>
-              <ThemedText style={styles.instructionTitle}>How to find your code:</ThemedText>
-              <ThemedText style={styles.instructionText}>
-                1. Ask a parent to open the app on their device
-              </ThemedText>
-              <ThemedText style={styles.instructionText}>
-                2. They should go to Settings → "Add Device"
-              </ThemedText>
-              <ThemedText style={styles.instructionText}>
-                3. They'll see a 6-character code to share with you
-              </ThemedText>
+            <View style={styles.instructions} className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-6 mb-6">
+              <View className="items-center mb-4">
+                <ThemedText style={styles.instructionTitle} className="text-lg font-bold text-blue-800 text-center">
+                  📚 How to find your code:
+                </ThemedText>
+              </View>
+              <View className="space-y-3">
+                <View className="flex-row items-start">
+                  <View className="w-6 h-6 bg-blue-500 rounded-full items-center justify-center mr-3 mt-0.5">
+                    <ThemedText className="text-white text-xs font-bold">1</ThemedText>
+                  </View>
+                  <ThemedText style={styles.instructionText} className="text-sm text-blue-700 flex-1 leading-5">
+                    Ask a parent to open the app on their device
+                  </ThemedText>
+                </View>
+                <View className="flex-row items-start">
+                  <View className="w-6 h-6 bg-blue-500 rounded-full items-center justify-center mr-3 mt-0.5">
+                    <ThemedText className="text-white text-xs font-bold">2</ThemedText>
+                  </View>
+                  <ThemedText style={styles.instructionText} className="text-sm text-blue-700 flex-1 leading-5">
+                    They should go to Settings → "Add Device"
+                  </ThemedText>
+                </View>
+                <View className="flex-row items-start">
+                  <View className="w-6 h-6 bg-blue-500 rounded-full items-center justify-center mr-3 mt-0.5">
+                    <ThemedText className="text-white text-xs font-bold">3</ThemedText>
+                  </View>
+                  <ThemedText style={styles.instructionText} className="text-sm text-blue-700 flex-1 leading-5">
+                    They'll see a 6-character code to share with you
+                  </ThemedText>
+                </View>
+              </View>
             </View>
 
-            <View style={styles.linkContainer}>
+            <View style={styles.linkContainer} className="items-center space-y-4">
               <TouchableOpacity
                 style={styles.linkButton}
+                className="items-center p-3 rounded-xl bg-gray-50 border border-gray-200 shadow-sm active:scale-95 transition-transform"
                 onPress={() => router.back()}
               >
-                <ThemedText style={styles.linkText}>
+                <ThemedText style={styles.linkText} className="text-gray-600 text-base font-medium">
                   ← Back to Profile Selector
                 </ThemedText>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.linkButton}
+                className="items-center p-3 rounded-xl bg-blue-50 border border-blue-200 shadow-sm active:scale-95 transition-transform"
                 onPress={() => router.push('/auth/parent-signin' as any)}
               >
-                <ThemedText style={styles.linkText}>
-                  Parent? Sign In Here
+                <ThemedText style={styles.linkText} className="text-blue-600 text-base font-medium">
+                  👨‍👩‍👧‍👦 Parent? Sign In Here
                 </ThemedText>
               </TouchableOpacity>
             </View>

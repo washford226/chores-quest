@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
-import { ThemedText } from '../../components/ThemedText';
-import { ThemedView } from '../../components/ThemedView';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedBackground } from '@/components/ThemedBackground';
+import { ThemedText } from '@/components/ThemedTextNew';
+import { ThemedView } from '@/components/ThemedViewNew';
+import { useTheme, useThemeColor } from '@/contexts/ThemeContext';
 import { calculateXPProgress, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 
@@ -15,6 +19,17 @@ export default function StatsScreen() {
     completedThisMonth: 0,
     currentStreak: 0,
   });
+
+  // Theme colors
+  const primaryColor = useThemeColor('primary');
+  const backgroundColor = useThemeColor('background');
+  const backgroundSecondary = useThemeColor('backgroundSecondary');
+  const backgroundCard = useThemeColor('backgroundCard');
+  const textColor = useThemeColor('text');
+  const textSecondary = useThemeColor('textSecondary');
+  const textMuted = useThemeColor('textMuted');
+  const borderColor = useThemeColor('border');
+  const errorColor = useThemeColor('error');
 
   // Calculate real stats from profile data
   const xpProgress = activeProfile ? calculateXPProgress(activeProfile.total_xp) : null;
@@ -88,130 +103,174 @@ export default function StatsScreen() {
     }
   };
 
+  const { currentTheme } = useTheme();
+  const xpGoldColor = useThemeColor('xpGold');
+  const successColor = useThemeColor('success');
+  const cardBackgroundColor = useThemeColor('backgroundCard');
+
+  // Create dynamic styles
+  const styles = createStyles({
+    primaryColor,
+    backgroundColor,
+    backgroundSecondary,
+    backgroundCard,
+    textColor,
+    textSecondary,
+    textMuted,
+    borderColor,
+    successColor,
+    errorColor,
+  });
+
   return (
-    <ThemedView style={styles.container}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+    <ThemedBackground overlay={true} overlayOpacity={0.1}>
+      <SafeAreaView style={styles.container}>
+        <ScrollView 
+          style={styles.scrollView} 
+          contentContainerStyle={{ paddingBottom: 100 }}
+          showsVerticalScrollIndicator={false}
+          className="flex-1"
+        >
         {/* Header */}
-        <View style={styles.header}>
-          <ThemedText style={styles.title}>Quest Progress</ThemedText>
-          <ThemedText style={styles.subtitle}>
+        <View style={styles.header} className="items-center pt-10 pb-8">
+          <ThemedText type="title" className="text-3xl font-bold mb-2">Quest Progress</ThemedText>
+          <ThemedText type="secondary" className="text-base opacity-80">
             {activeProfile?.display_name || 'Adventurer'}'s Journey
           </ThemedText>
         </View>
 
         {/* XP Card */}
-        <View style={styles.xpCard}>
-          <View style={styles.xpHeader}>
-            <ThemedText style={styles.xpLabel}>Total Experience</ThemedText>
-            <ThemedText style={styles.xpValue}>{stats.totalXP.toLocaleString()} XP</ThemedText>
+        <ThemedView style={styles.xpCard} themeColor="backgroundCard" className="mx-1 mb-8 p-5 rounded-2xl shadow-lg">
+          <View style={styles.xpHeader} className="flex-row justify-between items-center mb-4">
+            <ThemedText type="secondary" className="text-base">Total Experience</ThemedText>
+            <ThemedText style={[styles.xpValue, { color: xpGoldColor }]} className="text-2xl font-bold">
+              {stats.totalXP.toLocaleString()} XP
+            </ThemedText>
           </View>
-          <View style={styles.xpBar}>
-            <View style={[styles.xpProgress, { width: `${(xpProgress?.progress || 0) * 100}%` }]} />
+          <View style={styles.xpBar} className="h-3 rounded-full mb-3 overflow-hidden">
+            <View 
+              style={[styles.xpProgress, { backgroundColor: xpGoldColor, width: `${(xpProgress?.progress || 0) * 100}%` }]} 
+              className="h-full rounded-full transition-all duration-500"
+            />
           </View>
-          <ThemedText style={styles.xpNext}>
+          <ThemedText type="muted" style={styles.xpNext} className="text-center text-sm">
             {xpProgress ? `${Math.max(0, xpProgress.nextLevelXP - xpProgress.currentLevelXP)} XP to next level` : '0 XP to next level'}
           </ThemedText>
-        </View>
+        </ThemedView>
 
         {/* Stats Grid */}
-        <View style={styles.statsGrid}>
-          <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>{stats.currentStreak}</ThemedText>
-            <ThemedText style={styles.statLabel}>Current Streak</ThemedText>
-            <ThemedText style={styles.statEmoji}>🔥</ThemedText>
+        <View style={styles.statsGrid} className="flex-row flex-wrap justify-between px-1 mb-8">
+          <View style={styles.statCard} className="bg-card rounded-2xl p-4 items-center shadow-md mb-4 transform hover:scale-105 transition-transform duration-200">
+            <ThemedText style={styles.statEmoji} className="text-3xl mb-2">🔥</ThemedText>
+            <ThemedText style={styles.statValue} className="text-3xl font-bold mb-1">{stats.currentStreak}</ThemedText>
+            <ThemedText style={styles.statLabel} className="text-sm text-center opacity-70">Current Streak</ThemedText>
           </View>
 
-          <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>{stats.completedToday}</ThemedText>
-            <ThemedText style={styles.statLabel}>Today's Quests</ThemedText>
-            <ThemedText style={styles.statEmoji}>⭐</ThemedText>
+          <View style={styles.statCard} className="bg-card rounded-2xl p-4 items-center shadow-md mb-4 transform hover:scale-105 transition-transform duration-200">
+            <ThemedText style={styles.statEmoji} className="text-3xl mb-2">⭐</ThemedText>
+            <ThemedText style={styles.statValue} className="text-3xl font-bold mb-1">{stats.completedToday}</ThemedText>
+            <ThemedText style={styles.statLabel} className="text-sm text-center opacity-70">Today's Quests</ThemedText>
           </View>
 
-          <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>{stats.completedThisWeek}</ThemedText>
-            <ThemedText style={styles.statLabel}>This Week</ThemedText>
-            <ThemedText style={styles.statEmoji}>📅</ThemedText>
+          <View style={styles.statCard} className="bg-card rounded-2xl p-4 items-center shadow-md mb-4 transform hover:scale-105 transition-transform duration-200">
+            <ThemedText style={styles.statEmoji} className="text-3xl mb-2">📅</ThemedText>
+            <ThemedText style={styles.statValue} className="text-3xl font-bold mb-1">{stats.completedThisWeek}</ThemedText>
+            <ThemedText style={styles.statLabel} className="text-sm text-center opacity-70">This Week</ThemedText>
           </View>
 
-          <View style={styles.statCard}>
-            <ThemedText style={styles.statValue}>#{stats.currentLevel}</ThemedText>
-            <ThemedText style={styles.statLabel}>Current Level</ThemedText>
-            <ThemedText style={styles.statEmoji}>🏆</ThemedText>
+          <View style={styles.statCard} className="bg-card rounded-2xl p-4 items-center shadow-md mb-4 transform hover:scale-105 transition-transform duration-200">
+            <ThemedText style={styles.statEmoji} className="text-3xl mb-2">🏆</ThemedText>
+            <ThemedText style={styles.statValue} className="text-3xl font-bold mb-1">#{stats.currentLevel}</ThemedText>
+            <ThemedText style={styles.statLabel} className="text-sm text-center opacity-70">Current Level</ThemedText>
           </View>
         </View>
 
         {/* Achievement Section - Coming Soon */}
-        <View style={styles.achievementSection}>
-          <ThemedText style={styles.sectionTitle}>Achievements</ThemedText>
+        <View style={styles.achievementSection} className="mb-8">
+          <ThemedText style={styles.sectionTitle} className="text-xl font-semibold mb-4">Achievements</ThemedText>
           
-          <View style={styles.emptyState}>
-            <ThemedText style={styles.emptyStateEmoji}>�</ThemedText>
-            <ThemedText style={styles.emptyStateText}>
+          <View style={styles.emptyState} className="items-center py-8 px-6 bg-card rounded-2xl shadow-sm">
+            <ThemedText style={styles.emptyStateEmoji} className="text-5xl mb-3">🏅</ThemedText>
+            <ThemedText style={styles.emptyStateText} className="text-base text-center opacity-70">
               Complete quests to unlock achievements!
             </ThemedText>
           </View>
         </View>
 
         {/* Monthly Summary */}
-        <View style={styles.summarySection}>
-          <ThemedText style={styles.sectionTitle}>This Month's Summary</ThemedText>
+        <View style={styles.summarySection} className="bg-card rounded-2xl p-6 mb-24 shadow-lg">
+          <ThemedText style={styles.sectionTitle} className="text-xl font-semibold mb-4">This Month's Summary</ThemedText>
           
-          <View style={styles.summaryRow}>
-            <ThemedText style={styles.summaryLabel}>Total Chores Completed:</ThemedText>
-            <ThemedText style={styles.summaryValue}>{stats.completedThisMonth}</ThemedText>
+          <View style={styles.summaryRow} className="flex-row justify-between items-center py-3 border-b border-opacity-20">
+            <ThemedText style={styles.summaryLabel} className="text-base flex-1">Total Chores Completed:</ThemedText>
+            <ThemedText style={styles.summaryValue} className="text-base font-semibold">{stats.completedThisMonth}</ThemedText>
           </View>
           
-          <View style={styles.summaryRow}>
-            <ThemedText style={styles.summaryLabel}>Current Level:</ThemedText>
-            <ThemedText style={styles.summaryValue}>Level {stats.currentLevel}</ThemedText>
+          <View style={styles.summaryRow} className="flex-row justify-between items-center py-3 border-b border-opacity-20">
+            <ThemedText style={styles.summaryLabel} className="text-base flex-1">Current Level:</ThemedText>
+            <ThemedText style={styles.summaryValue} className="text-base font-semibold">Level {stats.currentLevel}</ThemedText>
           </View>
           
-          <View style={styles.summaryRow}>
-            <ThemedText style={styles.summaryLabel}>Total XP:</ThemedText>
-            <ThemedText style={styles.summaryValue}>{stats.totalXP} XP</ThemedText>
+          <View style={styles.summaryRow} className="flex-row justify-between items-center py-3">
+            <ThemedText style={styles.summaryLabel} className="text-base flex-1">Total XP:</ThemedText>
+            <ThemedText style={styles.summaryValue} className="text-base font-semibold">{stats.totalXP} XP</ThemedText>
           </View>
         </View>
-      </ScrollView>
-    </ThemedView>
+        </ScrollView>
+      </SafeAreaView>
+    </ThemedBackground>
   );
 }
 
-const styles = StyleSheet.create({
+// Dynamic styles that use theme colors
+const createStyles = (colors: {
+  primaryColor: string;
+  backgroundColor: string;
+  backgroundSecondary: string;
+  backgroundCard: string;
+  textColor: string;
+  textSecondary: string;
+  textMuted: string;
+  borderColor: string;
+  successColor: string;
+  errorColor: string;
+}) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    // backgroundColor will be set dynamically via theme
   },
   scrollView: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   header: {
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingTop: 40,
+    paddingBottom: 30,
     alignItems: 'center',
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   xpCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
+    padding: 16,
+    marginBottom: 32,
+    marginHorizontal: 4,
+    shadowColor: colors.textColor,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
     elevation: 4,
   },
   xpHeader: {
@@ -222,60 +281,61 @@ const styles = StyleSheet.create({
   },
   xpLabel: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   xpValue: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#34C759',
+    color: colors.successColor,
   },
   xpBar: {
     height: 8,
-    backgroundColor: '#e9ecef',
+    backgroundColor: colors.backgroundSecondary,
     borderRadius: 4,
     marginBottom: 8,
   },
   xpProgress: {
     height: '100%',
-    backgroundColor: '#34C759',
+    backgroundColor: colors.successColor,
     borderRadius: 4,
   },
   xpNext: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 32,
+    paddingHorizontal: 4,
   },
   statCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 16,
-    padding: 16,
+    padding: 14,
     width: (screenWidth - 60) / 2,
-    marginBottom: 12,
+    marginBottom: 16,
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.textColor,
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
     elevation: 3,
   },
   statValue: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -285,33 +345,34 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 16,
   },
   achievementSection: {
-    marginBottom: 20,
+    marginBottom: 32,
   },
   achievementCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    padding: 14,
+    marginBottom: 16,
+    marginHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.textColor,
     shadowOffset: {
       width: 0,
       height: 1,
     },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
     elevation: 2,
   },
   achievementIcon: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.backgroundSecondary,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
@@ -325,19 +386,19 @@ const styles = StyleSheet.create({
   achievementName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
     marginBottom: 4,
   },
   achievementDesc: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
   },
   summarySection: {
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 16,
     padding: 20,
     marginBottom: 100, // Extra space for tab bar
-    shadowColor: '#000',
+    shadowColor: colors.textMuted,
     shadowOffset: {
       width: 0,
       height: 2,
@@ -352,22 +413,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f3f4',
+    borderBottomColor: colors.borderColor,
   },
   summaryLabel: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     flex: 1,
   },
   summaryValue: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: colors.textColor,
   },
   emptyState: {
     alignItems: 'center',
     padding: 32,
-    backgroundColor: 'white',
+    backgroundColor: colors.backgroundCard,
     borderRadius: 16,
     marginBottom: 20,
   },
@@ -377,7 +438,7 @@ const styles = StyleSheet.create({
   },
   emptyStateText: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
 });

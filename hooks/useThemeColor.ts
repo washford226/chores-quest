@@ -6,6 +6,7 @@
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
+// Legacy function - kept for backward compatibility
 export function useThemeColor(
   props: { light?: string; dark?: string },
   colorName: keyof typeof Colors.light & keyof typeof Colors.dark
@@ -19,3 +20,7 @@ export function useThemeColor(
     return Colors[theme][colorName];
   }
 }
+
+// Re-export the new theme hooks for convenience
+export { useThemeColor as useNewThemeColor, useTheme, useThemeColors } from '@/contexts/ThemeContext';
+
