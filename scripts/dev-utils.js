@@ -22,11 +22,11 @@ const sampleChores = [
   { title: 'Take out trash', weight: 2, cadence: 'weekly', tags: ['cleaning'] },
   { title: 'Load dishwasher', weight: 1, cadence: 'daily', tags: ['kitchen', 'cleaning'] },
   { title: 'Vacuum living room', weight: 3, cadence: 'weekly', tags: ['cleaning'] },
-  { title: 'Feed the pets', weight: 1, cadence: 'daily', tags: ['pets', 'care'] },
   { title: 'Clean bathroom', weight: 4, cadence: 'weekly', tags: ['cleaning', 'bathroom'] },
   { title: 'Mow lawn', weight: 5, cadence: 'weekly', tags: ['outdoor', 'yard'] },
   { title: 'Make bed', weight: 1, cadence: 'daily', tags: ['bedroom'] },
   { title: 'Organize toys', weight: 2, cadence: 'weekly', tags: ['organizing', 'kids'] },
+  { title: 'Water plants', weight: 1, cadence: 'weekly', tags: ['garden', 'care'] },
 ];
 
 const sampleRewards = [

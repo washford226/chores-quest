@@ -68,27 +68,76 @@ export interface Chore {
   household_id: string;
   title: string;
   description?: string;
-  chore_type: 'once' | 'daily' | 'weekly' | 'monthly';
+  point_value: number;
+  active: boolean;
+  created_by?: string; // Profile ID of creator
+  created_at: string;
   // Daily recurrence settings
-  daily_custom_days?: boolean; // true if custom days selected
+  daily_custom_days: boolean; // true if custom days selected
   daily_days?: number[]; // 0=Sunday, 1=Monday, etc.
   // Weekly recurrence settings  
-  weekly_frequency?: 'every' | 'every_other' | 'every_third' | 'custom'; // frequency type
+  weekly_frequency: 'every' | 'every_other' | 'every_third' | 'custom'; // frequency type
   weekly_custom_weeks?: number[]; // [1,2,3,4] for weeks of month
   // Monthly recurrence settings
-  monthly_timing?: 'early' | 'mid' | 'late'; // part of month
-  monthly_day_type?: 'specific' | 'weekday'; // specific date or day of week
+  monthly_timing: 'early' | 'mid' | 'late' | ''; // part of month
+  monthly_day_type: 'specific' | 'weekday' | ''; // specific date or day of week
   monthly_day_value?: number; // day number or weekday (0=Sunday)
-  weight: number; // Used as difficulty (1-5)
-  point_value: number;
-  min_age?: number;
-  active: boolean;
-  created_by: string; // Profile ID of creator
-  created_at: string;
-  // Quest generation tracking
-  next_generation_date?: string;
-  last_generated_week?: string;
   assignment_strategy: 'smart' | 'single' | 'group' | 'all';
+  chore_type: 'once' | 'daily' | 'weekly' | 'monthly';
+  difficulty: number; // User-facing difficulty level (1-5): 1=Easy, 3=Medium, 5=Hard
+  smart_assignment_weight?: number; // Algorithm weight for smart assignment (1-10): Lower = lighter workload impact
+}
+
+export interface Reward {
+  id: string;
+  household_id: string;
+  title: string;
+  description?: string;
+  // Reward type and requirements
+  reward_type: 'points' | 'completion';
+  points_required?: number;
+  completion_period?: 'week' | 'month' | 'custom';
+  completion_custom_days?: number;
+  // Target and scope
+  target_scope: 'individual' | 'group';
+  // Reward details
+  reward_value?: number;
+  reward_category: 'privilege' | 'monetary' | 'activity' | 'item' | 'other';
+  // Availability
+  active: boolean;
+  max_redemptions_per_period?: number;
+  cooldown_days: number;
+  // Age restrictions
+  min_age?: number;
+  max_age?: number;
+  // Metadata
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RewardRedemption {
+  id: string;
+  reward_id: string;
+  household_id: string;
+  redeemed_by: string;
+  // Redemption details
+  points_spent?: number;
+  redemption_date: string;
+  // Completion tracking
+  completion_period_start?: string;
+  completion_period_end?: string;
+  chores_completed?: number;
+  total_chores_assigned?: number;
+  completion_percentage?: number;
+  // Status and approval
+  status: 'pending' | 'approved' | 'denied' | 'delivered';
+  approved_by?: string;
+  approved_at?: string;
+  notes?: string;
+  // Metadata
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ChoreInstance {
@@ -96,32 +145,15 @@ export interface ChoreInstance {
   chore_id: string;
   household_id: string;
   assigned_to: string; // Profile ID
-  due_date: string;
+  due_date: string; // timestamp with time zone
   status: 'pending' | 'completed' | 'overdue' | 'skipped';
-  notes?: string;
-  photo_url?: string;
-  completed_at?: string;
   completed_by?: string; // Profile ID of who completed it
-  xp_awarded: number;
-  points_awarded: number;
-  approved_by?: string; // Profile ID of approving parent
   created_at: string;
   updated_at: string;
   // Quest generation tracking
-  week_identifier?: string; // e.g., "2025-W36"
+  week_identifier?: string; // e.g., "2025-W40"
   generation_batch_id?: string;
   assignment_group?: string[]; // For group assignments
-}
-
-export interface ChoreCompletion {
-  id: string;
-  instance_id: string;
-  completed_by: string; // Profile ID
-  completed_at: string;
-  xp_awarded: number;
-  points_awarded: number;
-  approved_by?: string; // Profile ID of approving parent
-  approved_at?: string;
 }
 
 export interface QuestGenerationLog {
@@ -135,30 +167,6 @@ export interface QuestGenerationLog {
   success: boolean;
   execution_time_ms: number;
   created_at: string;
-}
-
-export interface Reward {
-  id: string;
-  household_id: string;
-  title: string;
-  description?: string;
-  point_cost: number;
-  shared: boolean;
-  max_claims: number;
-  active: boolean;
-  created_by: string; // Profile ID
-  created_at: string;
-}
-
-export interface RewardClaim {
-  id: string;
-  reward_id: string;
-  claimed_by: string; // Profile ID
-  points_spent: number;
-  status: 'pending' | 'approved' | 'fulfilled';
-  claimed_at: string;
-  approved_by?: string; // Profile ID
-  approved_at?: string;
 }
 
 export interface XPTransaction {

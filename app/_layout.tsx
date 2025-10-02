@@ -104,6 +104,8 @@ export default function RootLayout() {
             <Stack initialRouteName="index">
               <Stack.Screen name="index" options={{ headerShown: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="(quests)/create" options={{ headerShown: false }} />
+              <Stack.Screen name="(rewards)/manage" options={{ headerShown: false }} />
               <Stack.Screen name="auth" options={{ headerShown: false }} />
               <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
               <Stack.Screen name="+not-found" />

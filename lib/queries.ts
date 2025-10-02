@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuthStore, useUserStore } from './store';
+import { AchievementEngine } from './achievements/engine';
+import type { AchievementCheck } from './achievements/types';
+import { calculateXPProgress, useAuthStore, useUserStore } from './store';
 import type {
   Chore,
+  Profile,
+  Reward,
+  RewardRedemption,
   Unlockable
 } from './supabase';
 import { supabase } from './supabase';
@@ -185,14 +190,20 @@ export const useMyChoreInstances = (profileId?: string) => {
     queryFn: async () => {
       if (!profileId) return [];
       
+      // Use local date instead of UTC date for filtering
+      const today = new Date();
+      const todayString = today.getFullYear() + '-' + 
+        String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+        String(today.getDate()).padStart(2, '0');
+      
       const { data, error } = await supabase
         .from('chore_instances')
         .select(`
           *,
-          chores (title, description, point_value, assignment_strategy, chore_type, weight)
+          chores (title, description, point_value, assignment_strategy, chore_type, difficulty)
         `)
         .eq('assigned_to', profileId)
-        .gte('due_date', new Date().toISOString().split('T')[0])
+        .gte('due_date', todayString)
         .order('due_date');
       
       if (error) throw error;
@@ -216,7 +227,7 @@ export const useHouseholdChoreInstances = (householdId?: string, date?: string) 
         .from('chore_instances')
         .select(`
           *,
-          chores (title, description, point_value, chore_type, assignment_strategy, weight),
+          chores (title, description, point_value, chore_type, assignment_strategy),
           assigned_to_profile:profiles!assigned_to (id, display_name),
           completed_by_profile:profiles!completed_by (id, display_name)
         `)
@@ -243,7 +254,7 @@ export const useHouseholdWeeklyChoreInstances = (householdId?: string, startDate
         .from('chore_instances')
         .select(`
           *,
-          chores (title, description, point_value, chore_type, weight),
+          chores (title, description, point_value, chore_type),
           assigned_to_profile:profiles!assigned_to (id, display_name),
           completed_by_profile:profiles!completed_by (id, display_name)
         `)
@@ -254,7 +265,6 @@ export const useHouseholdWeeklyChoreInstances = (householdId?: string, startDate
         .order('status', { ascending: false }); // Show pending first
       
       if (error) throw error;
-      console.log('Weekly chore instances query result:', data);
       return data;
     },
     enabled: !!householdId && !!startDate && !!endDate,
@@ -287,15 +297,15 @@ export const useCurrentWeekChoreInstances = (householdId?: string) => {
   return useQuery({
     queryKey: ['current-week-chore-instances', householdId, currentWeekId],
     queryFn: async () => {
-      if (!householdId) return [];
-      
-      console.log('Querying for week identifier:', currentWeekId);
+      if (!householdId) {
+        return [];
+      }
       
       const { data, error } = await supabase
         .from('chore_instances')
         .select(`
           *,
-          chores (title, description, point_value, chore_type, assignment_strategy, weight),
+          chores (title, description, point_value, chore_type, assignment_strategy),
           assigned_to_profile:profiles!assigned_to (id, display_name),
           completed_by_profile:profiles!completed_by (id, display_name)
         `)
@@ -304,8 +314,57 @@ export const useCurrentWeekChoreInstances = (householdId?: string) => {
         .order('due_date')
         .order('status', { ascending: false }); // Show pending first
       
-      if (error) throw error;
-      console.log('Weekly chores for week', currentWeekId, ':', data);
+      if (error) {
+        console.error('Error querying chore instances:', error);
+        throw error;
+      }
+      return data;
+    },
+    enabled: !!householdId,
+  });
+};
+
+// New query to get ALL chore instances for the current week (both daily and weekly)
+export const useCurrentWeekAllChoreInstances = (householdId?: string) => {
+  const currentWeekId = getCurrentWeekIdentifier();
+  
+  return useQuery({
+    queryKey: ['current-week-all-chore-instances', householdId, currentWeekId],
+    queryFn: async () => {
+      if (!householdId) {
+        return [];
+      }
+      
+      // Calculate the date range for the current week (Monday to Sunday)
+      const now = new Date();
+      const dayNumber = (now.getDay() + 6) % 7; // Monday = 0, Sunday = 6
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - dayNumber);
+      monday.setHours(0, 0, 0, 0);
+      
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      sunday.setHours(23, 59, 59, 999);
+      
+      
+      // Get weekly chores by week_identifier and daily chores by due_date range
+      const { data, error } = await supabase
+        .from('chore_instances')
+        .select(`
+          *,
+          chores (title, description, point_value, chore_type, assignment_strategy),
+          assigned_to_profile:profiles!assigned_to (id, display_name),
+          completed_by_profile:profiles!completed_by (id, display_name)
+        `)
+        .eq('household_id', householdId)
+        .or(`week_identifier.eq.${currentWeekId},and(due_date.gte.${monday.toISOString()},due_date.lte.${sunday.toISOString()})`)
+        .order('due_date')
+        .order('status', { ascending: false }); // Show pending first
+      
+      if (error) {
+        console.error('Error querying all chore instances:', error);
+        throw error;
+      }
       return data;
     },
     enabled: !!householdId,
@@ -315,54 +374,127 @@ export const useCurrentWeekChoreInstances = (householdId?: string) => {
 export const useCompleteChore = () => {
   const queryClient = useQueryClient();
   const { userId } = useAuthStore();
-  const { activeProfile } = useUserStore();
+  const { activeProfile, setActiveProfile } = useUserStore();
   
   return useMutation({
     mutationFn: async ({
       instanceId,
-      notes,
-      photo_url,
     }: {
       instanceId: string;
-      notes?: string;
-      photo_url?: string;
     }) => {
       if (!userId || !activeProfile?.id) throw new Error('Not authenticated or no active profile');
       
       // Get the chore instance details
       const { data: instance, error: instanceError } = await supabase
         .from('chore_instances')
-        .select(`*, chores(point_value)`)
+        .select(`*, chores(point_value, id, title, assignment_strategy)`)
         .eq('id', instanceId)
         .single();
       
       if (instanceError) throw instanceError;
+      
+      const pointsAwarded = instance.chores?.point_value || 0;
+      const oldXP = activeProfile.total_xp || 0;
+      const oldLevel = calculateXPProgress(oldXP).level;
       
       // Update the chore instance status and completion details
       const { error: updateError } = await supabase
         .from('chore_instances')
         .update({ 
           status: 'completed',
-          completed_at: new Date().toISOString(),
           completed_by: activeProfile.id,
-          points_awarded: instance.chores?.point_value || 0,
-          notes,
-          photo_url,
         })
         .eq('id', instanceId);
       
       if (updateError) throw updateError;
       
-      // Note: XP and point transaction systems not implemented yet
-      // For now, we just track points_awarded in the chore_instances table
+      let achievementUnlocks: any[] = [];
       
-      return { instance, points_awarded: instance.chores?.point_value || 0 };
+      // Award XP points to the user's profile
+      if (pointsAwarded > 0) {
+        const newTotalXP = oldXP + pointsAwarded;
+        const newLevel = calculateXPProgress(newTotalXP).level;
+        
+        const { error: profileUpdateError } = await supabase
+          .from('profiles')
+          .update({ 
+            total_xp: newTotalXP
+          })
+          .eq('id', activeProfile.id);
+        
+        if (profileUpdateError) {
+          console.error('Failed to update profile XP:', profileUpdateError);
+          // Don't throw error here to not break chore completion, just log it
+        } else {
+          // Update the active profile in the user store with new XP
+          setActiveProfile({
+            ...activeProfile,
+            total_xp: newTotalXP
+          });
+          
+          // Check for achievements - chore completion trigger
+          try {
+            const choreCheck: AchievementCheck = {
+              user_id: activeProfile.id,
+              trigger: 'chore_complete',
+              context: {
+                chore_id: instance.chores?.id,
+                chore_points: pointsAwarded,
+                chore_type: instance.chores?.title,
+                completion_date: new Date().toISOString(),
+                old_xp: oldXP,
+                new_xp: newTotalXP,
+                old_level: oldLevel,
+                new_level: newLevel
+              }
+            };
+            
+            const choreAchievements = await AchievementEngine.checkAchievements(choreCheck);
+            achievementUnlocks.push(...choreAchievements);
+            
+            // If level increased, also check level-up achievements
+            if (newLevel > oldLevel) {
+              const levelCheck: AchievementCheck = {
+                user_id: activeProfile.id,
+                trigger: 'level_up',
+                context: {
+                  old_level: oldLevel,
+                  new_level: newLevel,
+                  old_xp: oldXP,
+                  new_xp: newTotalXP
+                }
+              };
+              
+              const levelAchievements = await AchievementEngine.checkAchievements(levelCheck);
+              achievementUnlocks.push(...levelAchievements);
+            }
+          } catch (achievementError) {
+            console.error('Error checking achievements:', achievementError);
+            // Don't throw - achievements are nice-to-have, not critical
+          }
+        }
+      }
+      
+      return { 
+        instance, 
+        points_awarded: pointsAwarded,
+        achievements_unlocked: achievementUnlocks,
+        level_up: calculateXPProgress(oldXP + pointsAwarded).level > oldLevel
+      };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['my-chore-instances'] });
       queryClient.invalidateQueries({ queryKey: ['household-chore-instances'] });
       queryClient.invalidateQueries({ queryKey: ['current-week-chore-instances'] });
-      // Note: Removed XP and points query invalidation until those systems are implemented
+      // Invalidate user store to refresh profile data with updated XP
+      queryClient.invalidateQueries({ queryKey: ['household-profiles'] });
+      
+      // Invalidate achievement-related queries if any achievements were unlocked
+      if (result.achievements_unlocked.length > 0) {
+        queryClient.invalidateQueries({ queryKey: ['user-achievements'] });
+        queryClient.invalidateQueries({ queryKey: ['achievement-progress'] });
+        queryClient.invalidateQueries({ queryKey: ['achievement-stats'] });
+      }
     },
   });
 };
@@ -458,5 +590,124 @@ export const useUserUnlocks = (userId?: string) => {
       return data;
     },
     enabled: !!userId,
+  });
+};
+
+// Rewards hooks
+export const useHouseholdRewards = (householdId?: string) => {
+  return useQuery({
+    queryKey: ['household-rewards', householdId],
+    queryFn: async () => {
+      if (!householdId) return [];
+
+      const { data, error } = await supabase
+        .from('rewards')
+        .select('*')
+        .eq('household_id', householdId)
+        .eq('active', true)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data as Reward[];
+    },
+    enabled: !!householdId,
+  });
+};
+
+export const useCreateReward = (householdId?: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (rewardData: Omit<Reward, 'id' | 'created_at' | 'updated_at'>) => {
+      if (!householdId) throw new Error('Household ID required');
+
+      const { data, error } = await supabase
+        .from('rewards')
+        .insert([{ ...rewardData, household_id: householdId }])
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as Reward;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['household-rewards', householdId] });
+    },
+  });
+};
+
+export const useRedeemReward = (householdId?: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ rewardId, kidId }: { rewardId: string; kidId: string }) => {
+      if (!householdId) throw new Error('Household ID required');
+
+      const { data, error } = await supabase
+        .from('reward_redemptions')
+        .insert([{
+          reward_id: rewardId,
+          kid_id: kidId,
+          household_id: householdId,
+          status: 'pending'
+        }])
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as RewardRedemption;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reward-redemptions', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['household-profiles', householdId] });
+    },
+  });
+};
+
+export const useRewardRedemptions = (householdId?: string) => {
+  return useQuery({
+    queryKey: ['reward-redemptions', householdId],
+    queryFn: async () => {
+      if (!householdId) return [];
+
+      const { data, error } = await supabase
+        .from('reward_redemptions')
+        .select(`
+          *,
+          reward:rewards(*),
+          kid:profiles!kid_id(*)
+        `)
+        .eq('household_id', householdId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data as (RewardRedemption & { reward: Reward; kid: Profile })[];
+    },
+    enabled: !!householdId,
+  });
+};
+
+export const useApproveRedemption = (householdId?: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ redemptionId, approved }: { redemptionId: string; approved: boolean }) => {
+      if (!householdId) throw new Error('Household ID required');
+
+      const { data, error } = await supabase
+        .from('reward_redemptions')
+        .update({
+          status: approved ? 'approved' : 'rejected',
+          approved_at: approved ? new Date().toISOString() : null
+        })
+        .eq('id', redemptionId)
+        .eq('household_id', householdId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as RewardRedemption;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reward-redemptions', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['household-profiles', householdId] });
+    },
   });
 };
