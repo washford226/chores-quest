@@ -8,12 +8,9 @@ export default function NotFoundScreen() {
   const pathname = usePathname();
   
   const handleGoHome = () => {
-    console.log('Not found screen - attempting to navigate home from:', pathname);
     // Navigate to the index route which will handle proper redirection
     router.replace('/');
   };
-
-  console.log('Not found screen rendered for path:', pathname);
 
   return (
     <>

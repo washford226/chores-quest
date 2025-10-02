@@ -10,12 +10,13 @@ import { ThemedText } from '@/components/ThemedTextNew';
 import { ThemedView } from '@/components/ThemedViewNew';
 import { useFontContext } from '@/contexts/FontContext';
 import { useTheme, useThemeColor } from '@/contexts/ThemeContext';
+import { useHouseholdRewards } from '../../lib/queries';
 import { calculateXPProgress, useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 
 export default function ProfileScreen() {
   const { isAuthenticated, setAuthenticated } = useAuthStore();
-  const { activeProfile, clearUserData } = useUserStore();
+  const { activeProfile, clearUserData, currentHouseholdId } = useUserStore();
   const [signingOut, setSigningOut] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
   
@@ -35,6 +36,9 @@ export default function ProfileScreen() {
   const xpGoldColor = useThemeColor('xpGold');
   const successColor = useThemeColor('success');
   const cardBackgroundColor = useThemeColor('backgroundCard');
+
+  // Load household rewards
+  const { data: rewards = [], isLoading: rewardsLoading } = useHouseholdRewards(currentHouseholdId);
 
   // Create dynamic styles
   const styles = createStyles({
@@ -171,12 +175,68 @@ export default function ProfileScreen() {
         {/* Rewards Section */}
         <View style={styles.section} className="mx-4 mb-6">
           <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-3">Available Rewards</ThemedText>
-          <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-6 rounded-2xl shadow-sm items-center">
-            <ThemedText className="text-5xl mb-3">🎁</ThemedText>
-            <ThemedText type="secondary" className="text-base text-center opacity-70">
-              Earn points to unlock rewards set by your parents!
-            </ThemedText>
-          </ThemedView>
+          {rewardsLoading ? (
+            <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-6 rounded-2xl shadow-sm items-center">
+              <ThemedText className="text-5xl mb-3">⏳</ThemedText>
+              <ThemedText type="secondary" className="text-base text-center opacity-70">
+                Loading rewards...
+              </ThemedText>
+            </ThemedView>
+          ) : rewards.length === 0 ? (
+            <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-6 rounded-2xl shadow-sm items-center">
+              <ThemedText className="text-5xl mb-3">🎁</ThemedText>
+              <ThemedText type="secondary" className="text-base text-center opacity-70">
+                No rewards available yet. Ask your parents to create some!
+              </ThemedText>
+            </ThemedView>
+          ) : (
+            <View className="space-y-3">
+              {rewards.slice(0, 3).map((reward) => (
+                <ThemedView key={reward.id} style={styles.infoCard} themeColor="backgroundCard" className="p-4 rounded-2xl shadow-sm">
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1">
+                      <ThemedText type="default" className="text-base font-semibold mb-1">
+                        🎁 {reward.title}
+                      </ThemedText>
+                      {reward.description && (
+                        <ThemedText type="secondary" className="text-sm opacity-70 mb-2">
+                          {reward.description}
+                        </ThemedText>
+                      )}
+                      <View className="flex-row items-center">
+                        <ThemedText type="secondary" className="text-sm">
+                          {reward.reward_type === 'points' ? `${reward.points_required} points` : 
+                           `Complete ${reward.completion_period} challenges`}
+                        </ThemedText>
+                      </View>
+                    </View>
+                    <View className="ml-4">
+                      <View 
+                        style={{ backgroundColor: primaryColor }} 
+                        className="px-3 py-1 rounded-full"
+                      >
+                        <ThemedText style={{ color: 'white' }} className="text-xs font-bold">
+                          {reward.reward_category.toUpperCase()}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+                </ThemedView>
+              ))}
+              {rewards.length > 3 && (
+                <TouchableOpacity 
+                  onPress={() => router.push('/(rewards)/manage' as any)}
+                  style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} 
+                  className="bg-card p-4 rounded-2xl shadow-sm flex-row justify-between items-center"
+                >
+                  <ThemedText type="default" className="text-base font-medium">
+                    View All {rewards.length} Rewards
+                  </ThemedText>
+                  <Ionicons name="chevron-forward" size={20} color={primaryColor} />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
         </View>
 
         {/* Household Info */}

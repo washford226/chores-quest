@@ -21,7 +21,6 @@ export default function Index() {
     // Fallback timeout - if we haven't navigated after 2 seconds, force navigation to auth
     const fallbackTimer = setTimeout(() => {
       if (!hasNavigated) {
-        console.log('Fallback navigation triggered');
         setHasNavigated(true);
         router.replace('auth' as any);
       }
@@ -36,30 +35,29 @@ export default function Index() {
   useEffect(() => {
     if (!isReady || hasNavigated) return;
 
-    console.log('Navigation check:', { isAuthenticated, activeProfile: !!activeProfile });
-    
-    // Handle inconsistent state: activeProfile exists but not authenticated
-    if (!isAuthenticated && activeProfile) {
-      console.log('Inconsistent state detected: clearing user data');
-      clearUserData();
-      // Don't navigate yet, let the next render cycle handle it
-      return;
-    }
-    
-    setHasNavigated(true);
+    const checkAndNavigate = () => {
+      // Handle inconsistent state: activeProfile exists but not authenticated
+      if (!isAuthenticated && activeProfile) {
+        clearUserData();
+        // Don't navigate yet, let the next render cycle handle it
+        return;
+      }
+      
+      setHasNavigated(true);
 
-    if (!isAuthenticated) {
-      // Not authenticated - go to auth welcome screen
-      console.log('Navigating to auth screen');
-      router.replace('auth' as any);
-    } else if (activeProfile) {
-      // Authenticated with active profile - go to main app
-      router.replace('/(tabs)');
-    } else {
-      // Authenticated but no profile - go to profile selector
-      console.log('Navigating to profile selector');
-      router.replace('auth/profile-selector' as any);
-    }
+      if (!isAuthenticated) {
+        // Not authenticated - go to auth welcome screen
+        router.replace('auth' as any);
+      } else if (activeProfile) {
+        // Authenticated with active profile - go to main app
+        router.replace('/(tabs)');
+      } else {
+        // Authenticated but no profile - go to profile selector
+        router.replace('auth/profile-selector' as any);
+      }
+    };
+
+    checkAndNavigate();
   }, [isAuthenticated, activeProfile, isReady, hasNavigated, clearUserData]);
 
   // Show loading while determining navigation

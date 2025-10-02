@@ -68,8 +68,8 @@ export default function StatsScreen() {
         .select('id')
         .eq('assigned_to', activeProfile.id)
         .eq('status', 'completed')
-        .gte('completed_at', `${today}T00:00:00.000Z`)
-        .lt('completed_at', `${today}T23:59:59.999Z`);
+        .gte('updated_at', `${today}T00:00:00.000Z`)
+        .lt('updated_at', `${today}T23:59:59.999Z`);
 
       // This week's completions
       const { data: weekData, error: weekError } = await supabase
@@ -77,7 +77,7 @@ export default function StatsScreen() {
         .select('id')
         .eq('assigned_to', activeProfile.id)
         .eq('status', 'completed')
-        .gte('completed_at', `${weekStartStr}T00:00:00.000Z`);
+        .gte('updated_at', `${weekStartStr}T00:00:00.000Z`);
 
       // This month's completions
       const { data: monthData, error: monthError } = await supabase
@@ -85,7 +85,7 @@ export default function StatsScreen() {
         .select('id')
         .eq('assigned_to', activeProfile.id)
         .eq('status', 'completed')
-        .gte('completed_at', `${monthStartStr}T00:00:00.000Z`);
+        .gte('updated_at', `${monthStartStr}T00:00:00.000Z`);
 
       if (todayError || weekError || monthError) {
         console.error('Error loading completion stats:', { todayError, weekError, monthError });
