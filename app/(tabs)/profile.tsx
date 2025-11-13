@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FontPicker } from '@/components/FontPicker';
+import { Avatar } from '@/components/Avatar';
 import { ThemedBackground } from '@/components/ThemedBackground';
 import { ThemedText } from '@/components/ThemedTextNew';
 import { ThemedView } from '@/components/ThemedViewNew';
@@ -18,7 +18,7 @@ export default function ProfileScreen() {
   const { isAuthenticated, setAuthenticated } = useAuthStore();
   const { activeProfile, clearUserData, currentHouseholdId } = useUserStore();
   const [signingOut, setSigningOut] = useState(false);
-  const [showFontPicker, setShowFontPicker] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   
   // Theme system
   const { currentTheme } = useTheme();
@@ -55,6 +55,17 @@ export default function ProfileScreen() {
 
   // Calculate XP progress from profile data
   const xpProgress = activeProfile ? calculateXPProgress(activeProfile.total_xp) : null;
+
+  // Get avatar value from either new avatar_id or legacy avatar_emoji
+  const getAvatarValue = (profile: any) => {
+    return profile?.avatar_id || 'warrior_male'; // Default to warrior_male
+  };
+
+  // DEBUG: Log profile data
+  console.log('Profile Data:', activeProfile);
+  console.log('Avatar ID:', activeProfile?.avatar_id);
+  console.log('Avatar Emoji (legacy):', (activeProfile as any)?.avatar_emoji);
+  console.log('Using avatar:', getAvatarValue(activeProfile));
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -114,6 +125,41 @@ export default function ProfileScreen() {
     router.push('/(tabs)/theme-settings' as any);
   };
 
+  const handleAvatarSelect = async (avatarId: string) => {
+    if (!activeProfile) return;
+
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ 
+          avatar_id: avatarId,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', activeProfile.id);
+
+      if (error) throw error;
+
+      // Update local store
+      const updatedProfile = { ...activeProfile, avatar_id: avatarId };
+      useUserStore.getState().setActiveProfile(updatedProfile);
+
+      setShowAvatarPicker(false);
+      
+      // Show success feedback
+      Alert.alert('Avatar Updated!', '✨ Your new avatar looks great!');
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to update avatar: ' + error.message);
+    }
+  };
+
+  const handleEditAvatar = () => {
+    setShowAvatarPicker(true);
+  };
+
+  const handleCustomizeAvatar = () => {
+    router.push('/(tabs)/avatar-settings' as any);
+  };
+
   return (
     <ThemedBackground overlay={true} overlayOpacity={0.1}>
       <SafeAreaView style={styles.container}>
@@ -126,11 +172,18 @@ export default function ProfileScreen() {
         {/* Character Header */}
         <View style={styles.header} className="items-center pt-8 pb-6">
           <View style={styles.avatarContainer} className="relative mb-4">
-            <ThemedText style={styles.avatar} className="text-6xl bg-card w-24 h-24 rounded-full text-center leading-[96px] shadow-lg">
-              {activeProfile?.avatar_emoji || '🧙‍♂️'}
-            </ThemedText>
-            <TouchableOpacity style={styles.editAvatarButton} className="absolute -bottom-1 -right-1 bg-primary px-3 py-1 rounded-full shadow-md">
-              <ThemedText style={styles.editAvatarText} className="text-white text-xs font-semibold">Edit</ThemedText>
+            <Avatar 
+              avatar={getAvatarValue(activeProfile)} 
+              size={96}
+              fallbackEmoji="⚔️"
+              style={{ backgroundColor: 'transparent' }}
+            />
+            <TouchableOpacity 
+              style={[styles.editAvatarButton, { backgroundColor: primaryColor }]} 
+              className="absolute -bottom-1 -right-1 px-2 py-1 rounded-full shadow-md"
+              onPress={handleEditAvatar}
+            >
+              <ThemedText style={styles.editAvatarText} className="text-white text-xs font-semibold">✏️</ThemedText>
             </TouchableOpacity>
           </View>
           <ThemedText style={styles.characterName} className="text-2xl font-bold text-center mb-1">
@@ -160,17 +213,6 @@ export default function ProfileScreen() {
             {xpProgress?.nextLevelXP || 100} XP to Level {(xpProgress?.level || 1) + 1}
           </ThemedText>
         </ThemedView>
-
-        {/* Badges Section */}
-        <View style={styles.section} className="mx-4 mb-6">
-          <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-3">Achievement Badges</ThemedText>
-          <ThemedView style={styles.infoCard} themeColor="backgroundCard" className="p-6 rounded-2xl shadow-sm items-center">
-            <ThemedText className="text-5xl mb-3">🏆</ThemedText>
-            <ThemedText type="secondary" className="text-base text-center opacity-70">
-              Complete chores to earn achievement badges!
-            </ThemedText>
-          </ThemedView>
-        </View>
 
         {/* Rewards Section */}
         <View style={styles.section} className="mx-4 mb-6">
@@ -268,12 +310,23 @@ export default function ProfileScreen() {
         <View style={styles.section} className="mx-4 mb-6">
           <ThemedText type="defaultSemiBold" style={styles.sectionTitle} className="text-xl font-bold mb-4">Account</ThemedText>
           
-          <TouchableOpacity style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center">
-            <ThemedText type="default" className="text-base font-medium">📧 Manage Household Invites</ThemedText>
-            <Ionicons name="chevron-forward" size={20} color={primaryColor} />
-          </TouchableOpacity>
+          {/* Only show household management for parents */}
+          {(activeProfile?.profile_type === 'parent' || activeProfile?.role === 'admin') && (
+            <TouchableOpacity 
+              style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} 
+              className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center"
+              onPress={() => router.push('/(tabs)/household-settings' as any)}
+            >
+              <ThemedText type="default" className="text-base font-medium">⚙️ Household Settings</ThemedText>
+              <Ionicons name="chevron-forward" size={20} color={primaryColor} />
+            </TouchableOpacity>
+          )}
 
-          <TouchableOpacity style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center">
+          <TouchableOpacity 
+            style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} 
+            className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center"
+            onPress={() => router.push('/(screens)/app-settings' as any)}
+          >
             <ThemedText type="default" className="text-base font-medium">⚙️ App Settings</ThemedText>
             <Ionicons name="chevron-forward" size={20} color={primaryColor} />
           </TouchableOpacity>
@@ -302,7 +355,7 @@ export default function ProfileScreen() {
           <TouchableOpacity 
             style={[styles.actionButton, styles.fontButton]}
             className="bg-card p-4 rounded-2xl mb-3 shadow-sm"
-            onPress={() => setShowFontPicker(true)}
+            onPress={() => router.push('/(tabs)/font-settings' as any)}
           >
             <View style={styles.fontButtonContent} className="flex-row items-center">
               <View style={styles.fontPreview} className="w-10 h-10 bg-gray-100 rounded-lg mr-4 items-center justify-center">
@@ -322,7 +375,11 @@ export default function ProfileScreen() {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center">
+          <TouchableOpacity 
+            style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} 
+            className="bg-card p-4 rounded-2xl mb-3 shadow-sm flex-row justify-between items-center"
+            onPress={handleCustomizeAvatar}
+          >
             <ThemedText type="default" className="text-base font-medium">🎭 Customize Avatar</ThemedText>
             <Ionicons name="chevron-forward" size={20} color={primaryColor} />
           </TouchableOpacity>
@@ -351,10 +408,62 @@ export default function ProfileScreen() {
       </ScrollView>
       </SafeAreaView>
       
-      {/* Font Picker Modal */}
-      {showFontPicker && (
-        <View style={StyleSheet.absoluteFill}>
-          <FontPicker onClose={() => setShowFontPicker(false)} />
+      {/* Avatar Picker Modal */}
+      {showAvatarPicker && (
+        <View style={StyleSheet.absoluteFill} className="bg-black/50 justify-center items-center z-50">
+          <ThemedView style={[styles.modalContainer, { backgroundColor: cardBackgroundColor }]} className="m-4 rounded-3xl p-6 max-h-[80%] w-[90%]">
+            <View className="flex-row justify-between items-center mb-4">
+              <ThemedText type="defaultSemiBold" className="text-xl font-bold">Choose Your Avatar</ThemedText>
+              <TouchableOpacity onPress={() => setShowAvatarPicker(false)}>
+                <Ionicons name="close" size={24} color={textSecondary} />
+              </TouchableOpacity>
+            </View>
+            
+            {/* Simple Avatar Selection */}
+            <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+              <View className="flex-row flex-wrap justify-between">
+                {[
+                  { id: 'warrior_male', name: 'Warrior', unlocked: true },
+                  { id: 'archer_male', name: 'Archer', unlocked: false },
+                  { id: 'mage_male', name: 'Mage', unlocked: false },
+                  { id: 'rouge_male', name: 'Rogue', unlocked: false },
+                ].map((avatar) => (
+                  <TouchableOpacity
+                    key={avatar.id}
+                    style={[
+                      styles.simpleAvatarCard,
+                      { backgroundColor: backgroundCard, borderColor: avatar.id === getAvatarValue(activeProfile) ? primaryColor : borderColor },
+                      !avatar.unlocked && { opacity: 0.5 }
+                    ]}
+                    className="w-[45%] mb-4 p-4 rounded-2xl border-2"
+                    onPress={() => {
+                      if (avatar.unlocked) {
+                        handleAvatarSelect(avatar.id);
+                      } else {
+                        Alert.alert('Avatar Locked 🔒', 'This avatar will be unlocked as you level up!');
+                      }
+                    }}
+                    disabled={!avatar.unlocked}
+                  >
+                    <Avatar avatar={avatar.id} size={60} />
+                    <ThemedText type="default" className="text-center mt-2 font-semibold">
+                      {avatar.name}
+                    </ThemedText>
+                    {avatar.id === getAvatarValue(activeProfile) && (
+                      <ThemedText type="default" style={{ color: primaryColor }} className="text-center text-xs mt-1">
+                        ✓ Selected
+                      </ThemedText>
+                    )}
+                    {!avatar.unlocked && (
+                      <ThemedText type="muted" className="text-center text-xs mt-1">
+                        🔒 Locked
+                      </ThemedText>
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+          </ThemedView>
         </View>
       )}
     </ThemedBackground>
@@ -412,7 +521,7 @@ const createStyles = (colors: {
     position: 'absolute',
     bottom: 5,
     right: 5,
-    backgroundColor: colors.successColor,
+    backgroundColor: colors.primaryColor,
     borderRadius: 18,
     width: 36,
     height: 36,
@@ -428,7 +537,8 @@ const createStyles = (colors: {
     elevation: 3,
   },
   editAvatarText: {
-    fontSize: 14,
+    fontSize: 12,
+    color: 'white',
   },
   characterName: {
     fontSize: 28,
@@ -732,5 +842,34 @@ const createStyles = (colors: {
   currentFontText: {
     fontSize: 12,
     marginTop: 2,
+  },
+  tapHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  tapHintText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  modalContainer: {
+    backgroundColor: colors.backgroundCard,
+    borderRadius: 24,
+    padding: 24,
+    maxHeight: '80%',
+    width: '90%',
+    shadowColor: colors.textMuted,
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  simpleAvatarCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 120,
   },
 });

@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { AVATAR_OPTIONS, getDefaultAvatar } from '../../constants/Avatars';
+import { initializeUserLevelRewards } from '../../lib/services/levelRewardService';
 import { supabase } from '../../lib/supabase';
-
-const AVATAR_OPTIONS = ['👦', '👧', '🧒', '🦸‍♂️', '🦸‍♀️', '🧙‍♂️', '🧙‍♀️', '🦄', '🐻', '🦊', '🐼', '🦁'];
 
 interface RouteParams {
   householdId?: string;
@@ -18,7 +18,7 @@ export default function AddEditKidProfileScreen() {
   
   const [formData, setFormData] = useState({
     displayName: '',
-    avatar: '',
+    avatar: getDefaultAvatar().id,
     pin: '',
     pinConfirm: '',
   });
@@ -67,7 +67,7 @@ export default function AddEditKidProfileScreen() {
           .from('profiles')
           .update({
             display_name: formData.displayName.trim(),
-            avatar_emoji: formData.avatar,
+            avatar_id: formData.avatar,
             pin_hash: formData.pin ? `simple:${formData.pin}` : null, // TODO: Proper hashing
             updated_at: new Date().toISOString(),
           })
@@ -80,17 +80,27 @@ export default function AddEditKidProfileScreen() {
         ]);
       } else {
         // Create new kid profile
-        const { error } = await supabase
+        const { data: newProfile, error } = await supabase
           .from('profiles')
           .insert({
             household_id: params.householdId,
             display_name: formData.displayName.trim(),
-            avatar_emoji: formData.avatar,
+            avatar_id: formData.avatar,
             profile_type: 'kid',
             pin_hash: formData.pin ? `simple:${formData.pin}` : null, // TODO: Proper hashing
-          });
+          })
+          .select()
+          .single();
 
         if (error) throw error;
+
+        // Initialize level rewards for new kid profile
+        try {
+          await initializeUserLevelRewards(newProfile.id);
+        } catch (rewardError) {
+          console.error('Failed to initialize level rewards for kid:', rewardError);
+          // Don't fail the profile creation for this
+        }
 
         Alert.alert('Success!', `${formData.displayName}'s profile has been created!`, [
           { text: 'OK', onPress: () => router.back() }
@@ -141,23 +151,25 @@ export default function AddEditKidProfileScreen() {
                 🎭 Choose an Avatar
               </ThemedText>
               <View style={styles.avatarGrid} className="flex-row flex-wrap justify-between">
-                {AVATAR_OPTIONS.map((avatar, index) => (
+                {AVATAR_OPTIONS.map((avatar) => (
                   <TouchableOpacity
-                    key={index}
+                    key={avatar.id}
                     style={[
                       styles.avatarOption,
-                      formData.avatar === avatar && styles.avatarSelected
+                      formData.avatar === avatar.id && styles.avatarSelected
                     ]}
                     className={`w-[23%] aspect-square rounded-2xl justify-center items-center mb-3 border-3 transition-all ${
-                      formData.avatar === avatar 
+                      formData.avatar === avatar.id 
                         ? 'border-blue-400 bg-blue-50 shadow-lg transform scale-105' 
                         : 'border-gray-200 bg-gray-50 hover:bg-gray-100'
                     }`}
-                    onPress={() => handleAvatarSelect(avatar)}
+                    onPress={() => handleAvatarSelect(avatar.id)}
                   >
-                    <ThemedText style={styles.avatarEmoji} className="text-4xl">
-                      {avatar}
-                    </ThemedText>
+                    <Image 
+                      source={avatar.image} 
+                      style={styles.avatarImage}
+                      resizeMode="cover"
+                    />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -328,6 +340,11 @@ const styles = StyleSheet.create({
   },
   avatarEmoji: {
     fontSize: 30,
+  },
+  avatarImage: {
+    width: '80%',
+    height: '80%',
+    borderRadius: 8,
   },
   pinContainer: {
     flexDirection: 'row',

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AchievementEngine } from './achievements/engine';
 import type { AchievementCheck } from './achievements/types';
+import { checkAndUnlockLevelRewards } from './services/levelRewardService';
 import { calculateXPProgress, useAuthStore, useUserStore } from './store';
 import type {
   Chore,
@@ -21,12 +22,12 @@ export const useUserHouseholds = () => {
       if (!userId) return [];
       
       const { data, error } = await supabase
-        .from('household_members')
+        .from('profiles')
         .select(`
           *,
           households (*)
         `)
-        .eq('user_id', userId);
+        .eq('auth_user_id', userId);
       
       if (error) throw error;
       return data;
@@ -55,60 +56,24 @@ export const useCreateHousehold = () => {
       
       if (householdError) throw householdError;
       
-      // Add creator as admin
-      const { data: member, error: memberError } = await supabase
-        .from('household_members')
+      // Create creator profile as admin
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
         .insert({
           household_id: household.id,
-          user_id: userId,
+          auth_user_id: userId,
           display_name: displayName,
+          profile_type: 'parent',
           role: 'admin',
+          avatar_id: 'warrior_male',
+          total_xp: 0,
         })
         .select()
         .single();
       
-      if (memberError) throw memberError;
+      if (profileError) throw profileError;
       
-      return { household, member };
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user-households'] });
-    },
-  });
-};
-
-export const useJoinHousehold = () => {
-  const queryClient = useQueryClient();
-  const { userId } = useAuthStore();
-  
-  return useMutation({
-    mutationFn: async ({ inviteCode, displayName }: { inviteCode: string; displayName: string }) => {
-      if (!userId) throw new Error('Not authenticated');
-      
-      // Find household by invite code
-      const { data: household, error: householdError } = await supabase
-        .from('households')
-        .select('*')
-        .eq('invite_code', inviteCode.toUpperCase())
-        .single();
-      
-      if (householdError) throw new Error('Invalid invite code');
-      
-      // Join as kid by default
-      const { data: member, error: memberError } = await supabase
-        .from('household_members')
-        .insert({
-          household_id: household.id,
-          user_id: userId,
-          display_name: displayName,
-          role: 'kid',
-        })
-        .select()
-        .single();
-      
-      if (memberError) throw memberError;
-      
-      return { household, member };
+      return { household, profile };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-households'] });
@@ -387,7 +352,7 @@ export const useCompleteChore = () => {
       // Get the chore instance details
       const { data: instance, error: instanceError } = await supabase
         .from('chore_instances')
-        .select(`*, chores(point_value, id, title, assignment_strategy)`)
+        .select(`*, chores(point_value, id, title, assignment_strategy, difficulty)`)
         .eq('id', instanceId)
         .single();
       
@@ -407,7 +372,7 @@ export const useCompleteChore = () => {
         .eq('id', instanceId);
       
       if (updateError) throw updateError;
-      
+
       let achievementUnlocks: any[] = [];
       
       // Award XP points to the user's profile
@@ -452,7 +417,7 @@ export const useCompleteChore = () => {
             const choreAchievements = await AchievementEngine.checkAchievements(choreCheck);
             achievementUnlocks.push(...choreAchievements);
             
-            // If level increased, also check level-up achievements
+            // If level increased, also check level-up achievements and rewards
             if (newLevel > oldLevel) {
               const levelCheck: AchievementCheck = {
                 user_id: activeProfile.id,
@@ -467,6 +432,20 @@ export const useCompleteChore = () => {
               
               const levelAchievements = await AchievementEngine.checkAchievements(levelCheck);
               achievementUnlocks.push(...levelAchievements);
+              
+              // Check for level-based rewards (themes and avatars)
+              try {
+                const rewardResult = await checkAndUnlockLevelRewards(activeProfile.id, oldLevel, newLevel);
+                
+                if (rewardResult.unlockedRewards.length > 0) {
+                  console.log(`🎁 Level ${newLevel}: Unlocked ${rewardResult.unlockedRewards.length} new rewards!`);
+                  // Store reward unlocks in the result to show celebration
+                  (achievementUnlocks as any).levelRewards = rewardResult.unlockedRewards;
+                }
+              } catch (rewardError) {
+                console.error('Error checking level rewards:', rewardError);
+                // Don't throw - rewards are nice-to-have, not critical
+              }
             }
           } catch (achievementError) {
             console.error('Error checking achievements:', achievementError);
@@ -479,7 +458,10 @@ export const useCompleteChore = () => {
         instance, 
         points_awarded: pointsAwarded,
         achievements_unlocked: achievementUnlocks,
-        level_up: calculateXPProgress(oldXP + pointsAwarded).level > oldLevel
+        level_up: calculateXPProgress(oldXP + pointsAwarded).level > oldLevel,
+        old_level: oldLevel,
+        new_level: calculateXPProgress(oldXP + pointsAwarded).level,
+        level_rewards: (achievementUnlocks as any).levelRewards || []
       };
     },
     onSuccess: (result) => {
@@ -498,63 +480,6 @@ export const useCompleteChore = () => {
     },
   });
 };
-
-// XP and Points hooks - Currently disabled until database tables are created
-// TODO: Implement xp_transactions and point_transactions tables, plus RPC functions
-
-/* 
-export const useUserXP = (userId?: string) => {
-  return useQuery({
-    queryKey: ['user-xp', userId],
-    queryFn: async () => {
-      if (!userId) return 0;
-      
-      const { data, error } = await supabase
-        .rpc('get_user_total_xp', { user_uuid: userId });
-      
-      if (error) {
-        // Fallback to manual calculation if function doesn't exist
-        const { data: transactions, error: txError } = await supabase
-          .from('xp_transactions')
-          .select('xp_amount')
-          .eq('user_id', userId);
-        
-        if (txError) throw txError;
-        return transactions.reduce((sum, tx) => sum + tx.xp_amount, 0);
-      }
-      
-      return data || 0;
-    },
-    enabled: !!userId,
-  });
-};
-
-export const useUserPoints = (userId?: string) => {
-  return useQuery({
-    queryKey: ['user-points', userId],
-    queryFn: async () => {
-      if (!userId) return 0;
-      
-      const { data, error } = await supabase
-        .rpc('get_user_available_points', { user_uuid: userId });
-      
-      if (error) {
-        // Fallback to manual calculation
-        const { data: transactions, error: txError } = await supabase
-          .from('point_transactions')
-          .select('points_amount')
-          .eq('user_id', userId);
-        
-        if (txError) throw txError;
-        return transactions.reduce((sum, tx) => sum + tx.points_amount, 0);
-      }
-      
-      return data || 0;
-    },
-    enabled: !!userId,
-  });
-};
-*/
 
 // Unlockables hooks
 export const useUnlockables = () => {
@@ -709,5 +634,25 @@ export const useApproveRedemption = (householdId?: string) => {
       queryClient.invalidateQueries({ queryKey: ['reward-redemptions', householdId] });
       queryClient.invalidateQueries({ queryKey: ['household-profiles', householdId] });
     },
+  });
+};
+
+// Household subscription hooks
+export const useHouseholdSubscription = (householdId?: string) => {
+  return useQuery({
+    queryKey: ['household-subscription', householdId],
+    queryFn: async () => {
+      if (!householdId) return null;
+
+      const { data, error } = await supabase
+        .from('households')
+        .select('subscription_active, subscription_expires_at')
+        .eq('id', householdId)
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!householdId,
   });
 };

@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Avatar } from '../../components/Avatar';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useUserStore } from '../../lib/store';
@@ -9,7 +10,7 @@ import { supabase } from '../../lib/supabase';
 interface Profile {
   id: string;
   display_name: string;
-  avatar_emoji: string;
+  avatar_id: string;
   profile_type: 'parent' | 'kid';
   role?: 'admin' | 'member';
   pin_hash?: string;
@@ -219,11 +220,11 @@ export default function HouseholdSettingsScreen() {
           {profiles.map((profile) => (
             <View key={profile.id} style={styles.profileCard} className="bg-white rounded-2xl p-5 mb-4 flex-row justify-between items-center shadow-lg border border-gray-100">
               <View style={styles.profileInfo} className="flex-row items-center flex-1">
-                <View className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl items-center justify-center mr-4 shadow-sm">
-                  <ThemedText style={styles.profileAvatar} className="text-3xl">
-                    {profile.avatar_emoji}
-                  </ThemedText>
-                </View>
+                <Avatar 
+                  avatar={profile.avatar_id} 
+                  size={64}
+                  style={{ marginRight: 16 }}
+                />
                 <View style={styles.profileDetails} className="flex-1">
                   <View style={styles.profileNameRow} className="flex-row items-center mb-1">
                     <ThemedText style={styles.profileName} className="text-xl font-bold text-gray-800">
@@ -297,15 +298,6 @@ export default function HouseholdSettingsScreen() {
           >
             <ThemedText style={styles.actionButtonText} className="text-lg font-semibold text-gray-700 text-center">
               🔄 Generate New Invite Code
-            </ThemedText>
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.dangerButton]}
-            className="bg-red-50 p-5 rounded-2xl border-2 border-red-300 shadow-sm active:scale-95 transition-transform"
-          >
-            <ThemedText style={[styles.actionButtonText, styles.dangerText]} className="text-lg font-semibold text-red-600 text-center">
-              ⚠️ Delete Household
             </ThemedText>
           </TouchableOpacity>
         </View>
@@ -509,12 +501,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
     textAlign: 'center',
-  },
-  dangerButton: {
-    borderColor: '#FF3B30',
-  },
-  dangerText: {
-    color: '#FF3B30',
   },
   bottomPadding: {
     height: 50,

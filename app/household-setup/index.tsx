@@ -3,16 +3,13 @@ import { useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { useCreateHousehold, useJoinHousehold } from '../../lib/queries';
+import { useCreateHousehold } from '../../lib/queries';
 
 export default function HouseholdSetupScreen() {
   const [householdName, setHouseholdName] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [isJoining, setIsJoining] = useState(false);
   
   const createHousehold = useCreateHousehold();
-  const joinHousehold = useJoinHousehold();
 
   const handleCreateHousehold = async () => {
     if (!householdName.trim() || !displayName.trim()) {
@@ -29,28 +26,6 @@ export default function HouseholdSetupScreen() {
       Alert.alert(
         'Success!',
         `Household "${householdName}" created successfully!`,
-        [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
-      );
-    } catch (error: any) {
-      Alert.alert('Error', error.message);
-    }
-  };
-
-  const handleJoinHousehold = async () => {
-    if (!inviteCode.trim() || !displayName.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
-      return;
-    }
-
-    try {
-      await joinHousehold.mutateAsync({
-        inviteCode: inviteCode.trim(),
-        displayName: displayName.trim(),
-      });
-      
-      Alert.alert(
-        'Success!',
-        'Joined household successfully!',
         [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
       );
     } catch (error: any) {
@@ -75,19 +50,16 @@ export default function HouseholdSetupScreen() {
             <View style={styles.iconContainer} className="items-center mb-6">
               <View className="w-24 h-24 bg-gradient-to-br from-teal-100 to-cyan-100 rounded-full items-center justify-center shadow-lg">
                 <ThemedText style={styles.icon} className="text-5xl">
-                  {isJoining ? '🏠' : '🏰'}
+                  
                 </ThemedText>
               </View>
             </View>
             
             <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
-              {isJoining ? '🌟 Join a Household' : '✨ Create Your Household'}
+              ✨ Create Your Household
             </ThemedText>
             <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
-              {isJoining 
-                ? 'Enter your invite code to join the adventure' 
-                : 'Start your family\'s quest journey together'
-              }
+              Start your family's quest journey together
             </ThemedText>
 
             <View style={styles.inputContainer} className="mb-6">
@@ -104,25 +76,6 @@ export default function HouseholdSetupScreen() {
                 autoCapitalize="words"
               />
             </View>
-
-            {isJoining ? (
-              <View style={styles.inputContainer} className="mb-8">
-                <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                  🔑 Invite Code
-                </ThemedText>
-                <TextInput
-                  style={styles.input}
-                  className="border-2 border-gray-200 bg-gray-50 rounded-2xl px-4 py-4 text-xl text-center font-mono focus:border-teal-400 focus:bg-white transition-colors tracking-widest"
-                  placeholder="ABC123"
-                  placeholderTextColor="#9CA3AF"
-                  value={inviteCode}
-                  onChangeText={setInviteCode}
-                  autoCapitalize="characters"
-                />
-                <ThemedText style={styles.helperText} className="text-sm text-gray-500 mt-3 text-center leading-5">
-                  💡 Ask a family member for the household invite code
-                </ThemedText>
-              </View>
             ) : (
               <View style={styles.inputContainer} className="mb-8">
                 <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
@@ -141,40 +94,24 @@ export default function HouseholdSetupScreen() {
                   🌟 This will be your family's adventure headquarters!
                 </ThemedText>
               </View>
-            )}
 
             <TouchableOpacity
-              style={[styles.button, (createHousehold.isPending || joinHousehold.isPending) && styles.buttonDisabled]}
+              style={[styles.button, createHousehold.isPending && styles.buttonDisabled]}
               className={`p-5 rounded-2xl mb-6 shadow-xl active:scale-95 transition-all ${
-                (createHousehold.isPending || joinHousehold.isPending)
+                createHousehold.isPending
                   ? 'bg-gray-400' 
                   : 'bg-gradient-to-r from-teal-500 to-cyan-600'
               }`}
-              onPress={isJoining ? handleJoinHousehold : handleCreateHousehold}
-              disabled={createHousehold.isPending || joinHousehold.isPending}
+              onPress={handleCreateHousehold}
+              disabled={createHousehold.isPending}
             >
               <ThemedText style={styles.buttonText} className="text-white text-center text-lg font-bold">
-                {createHousehold.isPending || joinHousehold.isPending 
+                {createHousehold.isPending 
                   ? '⏳ Loading...' 
-                  : isJoining ? '🚀 Join Household' : '✨ Create Household'
+                  : '✨ Create Household'
                 }
               </ThemedText>
             </TouchableOpacity>
-
-            <View style={styles.linkContainer} className="items-center">
-              <TouchableOpacity
-                style={styles.switchButton}
-                className="items-center p-4 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 shadow-sm active:scale-95 transition-transform w-full"
-                onPress={() => setIsJoining(!isJoining)}
-              >
-                <ThemedText style={styles.switchText} className="text-blue-700 text-base font-semibold text-center">
-                  {isJoining 
-                    ? '🏰 Want to create your own household instead?' 
-                    : '🔑 Have an invite code? Join existing household'
-                  }
-                </ThemedText>
-              </TouchableOpacity>
-            </View>
           </ThemedView>
         </ScrollView>
       </TouchableWithoutFeedback>
@@ -266,16 +203,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 16,
     fontWeight: '600',
-  },
-  linkContainer: {
-    alignItems: 'center',
-  },
-  switchButton: {
-    alignItems: 'center',
-    padding: 10,
-  },
-  switchText: {
-    color: '#007AFF',
-    fontSize: 14,
   },
 });

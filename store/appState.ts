@@ -6,7 +6,8 @@ interface Profile {
   id: string;
   household_id: string;
   display_name: string;
-  avatar_emoji: string;
+  avatar_id?: string;
+  avatar_emoji?: string; // Legacy field - remove after migration
   profile_type: 'parent' | 'kid';
   role?: 'admin' | 'member';
   pin_hash?: string;

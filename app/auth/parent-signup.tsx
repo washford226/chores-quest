@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { initializeUserLevelRewards } from '../../lib/services/levelRewardService';
 import { useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 
@@ -110,12 +111,11 @@ export default function ParentSignUpScreen() {
             household_id: householdData.id,
             auth_user_id: authData.user.id,
             display_name: parentName,
-            avatar_emoji: '👨',
+            avatar_id: '👨',
             profile_type: 'parent',
             role: 'admin',
             pin_hash: `simple:${parentPin}`, // TODO: Use proper hashing in production
             total_xp: 0,
-            current_level: 1,
           })
           .select()
           .single();
@@ -126,6 +126,14 @@ export default function ParentSignUpScreen() {
         }
         
         console.log('Profile created:', profileData);
+
+        // Initialize level rewards for new parent profile
+        try {
+          await initializeUserLevelRewards(profileData.id);
+        } catch (rewardError) {
+          console.error('Failed to initialize level rewards for parent:', rewardError);
+          // Don't fail the signup process for this
+        }
 
         // Store in app state
         setCurrentHousehold(householdData.id);

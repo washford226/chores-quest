@@ -69,16 +69,6 @@ export default function WelcomeScreen() {
                 🔑 Log In
               </ThemedText>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.button, styles.tertiaryButton]}
-              className="py-4 px-6 rounded-2xl items-center bg-white/10 border border-white/30 backdrop-blur-sm shadow-lg active:scale-95 transition-transform"
-              onPress={() => router.push('/auth/join-household' as any)}
-            >
-              <ThemedText style={[styles.buttonText, styles.tertiaryButtonText]} className="text-white/90 text-lg font-semibold">
-                🏠 Join Household
-              </ThemedText>
-            </TouchableOpacity>
           </View>
         </View>
       </View>

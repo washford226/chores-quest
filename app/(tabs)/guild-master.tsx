@@ -133,12 +133,11 @@ export default function GuildMasterScreen() {
       const today = new Date().toISOString().split('T')[0];
       
       const { data, error } = await supabase
-        .from('chore_instances')
+        .from('chore_completions')
         .select('id')
         .eq('household_id', currentHouseholdId)
-        .eq('status', 'completed')
-        .gte('updated_at', `${today}T00:00:00.000Z`)
-        .lt('updated_at', `${today}T23:59:59.999Z`);
+        .gte('completed_at', `${today}T00:00:00.000Z`)
+        .lt('completed_at', `${today}T23:59:59.999Z`);
 
       if (error) {
         console.error('Error loading today\'s completions (table may not exist yet):', error);

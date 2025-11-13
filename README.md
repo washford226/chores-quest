@@ -76,15 +76,19 @@ npx expo start --android
 
 ## Database Schema Overview 📊
 
-- **profiles**: User profiles (parents and kids)
-- **households**: Family groups with premium status
-- **household_members**: Links profiles to households with roles
+- **profiles**: User profiles (parents and kids) with household membership
+- **households**: Family groups with premium status  
 - **chores**: Chore definitions with weight and cadence
-- **chore_assignments**: Daily/weekly chore assignments
-- **chore_completions**: Submitted chores with photos/notes
-- **xp_ledger**: XP transaction history
-- **cosmetics & unlocks**: RPG progression rewards
-- **rewards & redemptions**: Parent-configured rewards system
+- **chore_instances**: Daily/weekly chore assignments
+- **achievements**: Achievement definitions with requirements and rewards
+- **user_achievements**: User's unlocked achievements
+- **achievement_progress**: Progress tracking for achievements
+- **level_rewards**: Unlockable rewards at each level (avatars, themes)
+- **user_level_unlocks**: User's unlocked level rewards
+- **rewards**: Parent-configured custom rewards
+- **reward_redemptions**: Parent-configured rewards system
+- **unlockables**: Cosmetic unlocks system
+- **user_unlocks**: User's cosmetic unlocks
 
 ## Next Steps 🎯
 

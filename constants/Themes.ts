@@ -122,55 +122,6 @@ export const defaultThemes: Theme[] = [
     category: 'dark',
     colors: darkBaseColors,
   },
-  {
-    id: 'modern-blue',
-    name: 'Modern Blue',
-    category: 'light',
-    description: 'Clean and professional blue theme',
-    colors: {
-      ...lightBaseColors,
-      primary: '#007AFF',
-      primaryDark: '#0056CC',
-      accent: '#5AC8FA',
-      questBlue: '#007AFF',
-      backgroundSecondary: '#F2F8FF',
-      tint: '#007AFF',
-      tabIconSelected: '#007AFF',
-    },
-  },
-  {
-    id: 'nature-green',
-    name: 'Nature Green',
-    category: 'light',
-    description: 'Fresh and vibrant green theme',
-    colors: {
-      ...lightBaseColors,
-      primary: '#34C759',
-      primaryDark: '#248A3D',
-      accent: '#30D158',
-      success: '#34C759',
-      choreGreen: '#34C759',
-      backgroundSecondary: '#F0FFF4',
-      tint: '#34C759',
-      tabIconSelected: '#34C759',
-    },
-  },
-  {
-    id: 'warm-orange',
-    name: 'Warm Orange',
-    category: 'light',
-    description: 'Energetic and warm orange theme',
-    colors: {
-      ...lightBaseColors,
-      primary: '#FF9500',
-      primaryDark: '#CC7700',
-      accent: '#FFAD33',
-      warning: '#FF9500',
-      backgroundSecondary: '#FFF8F0',
-      tint: '#FF9500',
-      tabIconSelected: '#FF9500',
-    },
-  },
 ];
 
 // Themed backgrounds with custom color adjustments
@@ -417,6 +368,216 @@ export const backgroundThemes: Theme[] = [
       questBlue: '#4682B4', // Steel blue (magical items)
       choreGreen: '#556B2F', // Dark olive green (dungeon moss)
       rewardPurple: '#9370DB', // Medium orchid (magical rewards)
+    },
+  },
+
+  // Autumn Grove theme - Warm autumn colors, golden leaves, harvest tones
+  {
+    id: 'autumn-grove',
+    name: 'Autumn Grove',
+    category: 'light',
+    backgroundImage: require('@/assets/images/themes/backgrounds/Autumn Grove.jpg'),
+    description: 'Experience the warm colors of autumn harvest time',
+    colors: {
+      text: '#4A2C2A', // Dark brown (tree bark)
+      textSecondary: '#6B4423', // Medium brown
+      textMuted: '#8B6914', // Dark goldenrod
+      background: 'rgba(255, 248, 240, 0.95)', // Cornsilk (golden sunlight)
+      backgroundSecondary: '#FFF8DC', // Cornsilk
+      backgroundCard: 'rgba(255, 250, 240, 0.92)', // Floral white
+      primary: '#D2691E', // Chocolate (autumn leaves)
+      primaryDark: '#A0522D', // Sienna (darker autumn)
+      secondary: '#DAA520', // Goldenrod (golden leaves)
+      accent: '#FF8C00', // Dark orange (bright autumn)
+      success: '#228B22', // Forest green (evergreens)
+      warning: '#FF4500', // Orange red (warning leaves)
+      error: '#B22222', // Fire brick (danger)
+      info: '#4169E1', // Royal blue (autumn sky)
+      border: '#CD853F', // Peru (fallen leaves)
+      borderLight: '#F4A460', // Sandy brown
+      tint: '#D2691E',
+      icon: '#6B4423',
+      tabIconDefault: '#8B6914',
+      tabIconSelected: '#D2691E',
+      xpGold: '#FFD700', // Gold (autumn treasures)
+      questBlue: '#4682B4', // Steel blue (crisp air)
+      choreGreen: '#9ACD32', // Yellow green (harvest)
+      rewardPurple: '#9370DB', // Medium orchid (autumn flowers)
+    },
+  },
+
+  // Crystal Cavern theme - Crystalline blues, icy whites, magical gems
+  {
+    id: 'crystal-cavern',
+    name: 'Crystal Cavern',
+    category: 'light',
+    backgroundImage: require('@/assets/images/themes/backgrounds/Crystal Cavern.jpg'),
+    description: 'Discover magical crystals in the enchanted cavern',
+    colors: {
+      text: '#191970', // Midnight blue (deep crystal)
+      textSecondary: '#4169E1', // Royal blue
+      textMuted: '#6495ED', // Cornflower blue
+      background: 'rgba(240, 248, 255, 0.95)', // Alice blue (crystal glow)
+      backgroundSecondary: '#F0F8FF', // Alice blue
+      backgroundCard: 'rgba(230, 245, 255, 0.92)', // Light cyan
+      primary: '#0000CD', // Medium blue (sapphire)
+      primaryDark: '#00008B', // Dark blue (deep sapphire)
+      secondary: '#1E90FF', // Dodger blue (crystal light)
+      accent: '#87CEFA', // Light sky blue (crystal shimmer)
+      success: '#00CED1', // Dark turquoise (emerald crystals)
+      warning: '#FFD700', // Gold (amber crystals)
+      error: '#DC143C', // Crimson (ruby crystals)
+      info: '#B0E0E6', // Powder blue (ice crystals)
+      border: '#4682B4', // Steel blue (crystal edges)
+      borderLight: '#B0C4DE', // Light steel blue
+      tint: '#0000CD',
+      icon: '#4169E1',
+      tabIconDefault: '#6495ED',
+      tabIconSelected: '#0000CD',
+      xpGold: '#FFD700', // Gold (crystal treasure)
+      questBlue: '#0000FF', // Blue (pure crystal magic)
+      choreGreen: '#00FFFF', // Cyan (water crystals)
+      rewardPurple: '#8A2BE2', // Blue violet (amethyst)
+    },
+  },
+
+  // Desert theme - Sandy browns, sunset oranges, oasis blues
+  {
+    id: 'desert',
+    name: 'Desert Oasis',
+    category: 'light',
+    backgroundImage: require('@/assets/images/themes/backgrounds/Desert.jpg'),
+    description: 'Journey through the golden desert sands',
+    colors: {
+      text: '#4A2C2A', // Dark brown (desert rocks)
+      textSecondary: '#8B4513', // Saddle brown
+      textMuted: '#A0522D', // Sienna
+      background: 'rgba(255, 250, 205, 0.95)', // Lemon chiffon (desert sun)
+      backgroundSecondary: '#FFFACD', // Lemon chiffon
+      backgroundCard: 'rgba(255, 248, 220, 0.92)', // Cornsilk
+      primary: '#CD853F', // Peru (sand dunes)
+      primaryDark: '#8B4513', // Saddle brown (rock formations)
+      secondary: '#DAA520', // Goldenrod (desert gold)
+      accent: '#FF8C00', // Dark orange (sunset)
+      success: '#32CD32', // Lime green (oasis palms)
+      warning: '#FF4500', // Orange red (desert heat)
+      error: '#B22222', // Fire brick (danger)
+      info: '#4169E1', // Royal blue (desert sky)
+      border: '#D2B48C', // Tan (sand)
+      borderLight: '#F5DEB3', // Wheat
+      tint: '#CD853F',
+      icon: '#8B4513',
+      tabIconDefault: '#A0522D',
+      tabIconSelected: '#CD853F',
+      xpGold: '#FFD700', // Gold (desert treasures)
+      questBlue: '#4682B4', // Steel blue (clear sky)
+      choreGreen: '#228B22', // Forest green (oasis)
+      rewardPurple: '#9370DB', // Medium orchid (desert flowers)
+    },
+  },
+
+  // Shadow Valley theme (Dark) - Dark purples, shadowy grays, mysterious mists
+  {
+    id: 'shadow-valley',
+    name: 'Shadow Valley',
+    category: 'dark',
+    backgroundImage: require('@/assets/images/themes/backgrounds/Shadow Valley.jpg'),
+    description: 'Navigate the mysterious shadows of the hidden valley',
+    colors: {
+      text: '#C0C0C0', // Silver (moonlight)
+      textSecondary: '#A9A9A9', // Dark gray
+      textMuted: '#808080', // Gray
+      background: 'rgba(8, 8, 12, 0.95)', // Very dark blue (deep shadows)
+      backgroundSecondary: '#0F0F1A', // Very dark blue
+      backgroundCard: 'rgba(15, 15, 20, 0.92)', // Dark slate
+      primary: '#483D8B', // Dark slate blue (shadow magic)
+      primaryDark: '#2F1B69', // Darker blue (deep shadows)
+      secondary: '#6A5ACD', // Slate blue (mist)
+      accent: '#9370DB', // Medium orchid (shadow flowers)
+      success: '#228B22', // Forest green (hidden life)
+      warning: '#DAA520', // Goldenrod (warning lights)
+      error: '#DC143C', // Crimson (danger in shadows)
+      info: '#4682B4', // Steel blue (mysterious knowledge)
+      border: '#4B0082', // Indigo (shadow edges)
+      borderLight: '#663399', // Rebecca purple
+      tint: '#483D8B',
+      icon: '#A9A9A9',
+      tabIconDefault: '#808080',
+      tabIconSelected: '#483D8B',
+      xpGold: '#FFD700', // Gold (hidden treasures)
+      questBlue: '#191970', // Midnight blue (shadow quests)
+      choreGreen: '#2E8B57', // Sea green (valley plants)
+      rewardPurple: '#8A2BE2', // Blue violet (shadow rewards)
+    },
+  },
+
+  // Snowy Mountains theme - Cool blues, pure whites, icy crystals
+  {
+    id: 'snowy-mountains',
+    name: 'Snowy Mountains',
+    category: 'light',
+    backgroundImage: require('@/assets/images/themes/backgrounds/Snowy Mountains.jpg'),
+    description: 'Scale the majestic snow-capped mountain peaks',
+    colors: {
+      text: '#2F4F4F', // Dark slate gray (rocky peaks)
+      textSecondary: '#4682B4', // Steel blue
+      textMuted: '#708090', // Slate gray
+      background: 'rgba(248, 248, 255, 0.95)', // Ghost white (fresh snow)
+      backgroundSecondary: '#F8F8FF', // Ghost white
+      backgroundCard: 'rgba(255, 255, 255, 0.92)', // Pure white (snow)
+      primary: '#4169E1', // Royal blue (mountain sky)
+      primaryDark: '#191970', // Midnight blue (deep sky)
+      secondary: '#87CEEB', // Sky blue (clear mountain air)
+      accent: '#B0E0E6', // Powder blue (snow sparkle)
+      success: '#228B22', // Forest green (mountain pines)
+      warning: '#FFD700', // Gold (sunlight on snow)
+      error: '#DC143C', // Crimson (danger/avalanche)
+      info: '#1E90FF', // Dodger blue (mountain info)
+      border: '#B0C4DE', // Light steel blue (ice)
+      borderLight: '#E6E6FA', // Lavender (snow shadows)
+      tint: '#4169E1',
+      icon: '#4682B4',
+      tabIconDefault: '#708090',
+      tabIconSelected: '#4169E1',
+      xpGold: '#FFD700', // Gold (mountain treasures)
+      questBlue: '#0000CD', // Medium blue (mountain quests)
+      choreGreen: '#2E8B57', // Sea green (evergreen trees)
+      rewardPurple: '#9370DB', // Medium orchid (mountain flowers)
+    },
+  },
+
+  // Volcano theme (Dark) - Fiery reds, lava oranges, molten golds
+  {
+    id: 'volcano',
+    name: 'Volcanic Forge',
+    category: 'dark',
+    backgroundImage: require('@/assets/images/themes/backgrounds/Volcano.jpg'),
+    description: 'Harness the power of the molten volcanic forge',
+    colors: {
+      text: '#FFE4B5', // Moccasin (heat glow on text)
+      textSecondary: '#DEB887', // Burlywood
+      textMuted: '#CD853F', // Peru
+      background: 'rgba(25, 5, 0, 0.95)', // Very dark red (volcanic ash)
+      backgroundSecondary: '#1A0A00', // Dark brown
+      backgroundCard: 'rgba(30, 10, 5, 0.92)', // Dark red brown
+      primary: '#B22222', // Fire brick (lava)
+      primaryDark: '#8B0000', // Dark red (deep lava)
+      secondary: '#FF4500', // Orange red (hot lava)
+      accent: '#FFD700', // Gold (molten metal)
+      success: '#FF6347', // Tomato (controlled fire)
+      warning: '#FF8C00', // Dark orange (heat warning)
+      error: '#DC143C', // Crimson (danger)
+      info: '#FF7F50', // Coral (volcanic info)
+      border: '#A0522D', // Sienna (cooled lava)
+      borderLight: '#CD853F', // Peru
+      tint: '#B22222',
+      icon: '#DEB887',
+      tabIconDefault: '#CD853F',
+      tabIconSelected: '#B22222',
+      xpGold: '#FFD700', // Gold (forged treasures)
+      questBlue: '#4169E1', // Royal blue (rare cool elements)
+      choreGreen: '#32CD32', // Lime green (rare volcanic plants)
+      rewardPurple: '#9370DB', // Medium orchid (volcanic gems)
     },
   },
 ];

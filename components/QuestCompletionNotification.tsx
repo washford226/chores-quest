@@ -6,6 +6,8 @@ import { Animated, View } from 'react-native';
 
 interface CompletionData {
   xpGained: number;
+  oldXP: number;
+  newXP: number;
   oldLevel: number;
   newLevel: number;
   leveledUp: boolean;
@@ -26,6 +28,9 @@ export const QuestCompletionNotification: React.FC<QuestCompletionNotificationPr
 }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   
+  // Debug logging
+  console.log('🎭 QuestCompletionNotification render - visible:', visible, 'completionData:', completionData);
+  
   // Theme colors
   const primaryColor = useThemeColor('primary');
   const textColor = useThemeColor('text');
@@ -34,7 +39,11 @@ export const QuestCompletionNotification: React.FC<QuestCompletionNotificationPr
   const successColor = useThemeColor('success');
 
   useEffect(() => {
+    console.log('🎭 QuestCompletionNotification useEffect - visible:', visible, 'completionData:', !!completionData);
+    
     if (visible && completionData) {
+      console.log('🎬 Starting quest completion animation sequence...');
+      
       // Start animation sequence
       Animated.sequence([
         Animated.timing(fadeAnim, {
@@ -48,13 +57,23 @@ export const QuestCompletionNotification: React.FC<QuestCompletionNotificationPr
           duration: 500,
           useNativeDriver: true,
         }),
-      ]).start(() => {
+      ]).start((finished) => {
+        console.log('🎬 Quest completion animation finished:', finished);
         onAnimationComplete?.();
       });
+    } else {
+      console.log('🚫 Animation not starting - visible:', visible, 'completionData exists:', !!completionData);
     }
   }, [visible, completionData, fadeAnim, onAnimationComplete]);
 
-  if (!visible || !completionData) return null;
+  console.log('🎭 QuestCompletionNotification - About to render. visible:', visible, 'completionData exists:', !!completionData);
+
+  if (!visible || !completionData) {
+    console.log('🚫 QuestCompletionNotification - Not rendering due to visible/completionData check');
+    return null;
+  }
+
+  console.log('✅ QuestCompletionNotification - Rendering notification with data:', completionData);
 
   return (
     <Animated.View style={[
@@ -77,8 +96,8 @@ export const QuestCompletionNotification: React.FC<QuestCompletionNotificationPr
           {/* Animated XP Bar */}
           <View style={styles.xpBarContainer}>
             <AnimatedXPBar
-              oldXP={0}
-              newXP={completionData.xpGained}
+              oldXP={completionData.oldXP}
+              newXP={completionData.newXP}
             />
           </View>
         </View>
@@ -102,12 +121,19 @@ const styles = {
     top: 0,
     left: 0,
     right: 0,
+    bottom: 0,
     zIndex: 1000,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center' as const,
   } as const,
   content: {
-    padding: 16,
-    paddingTop: 50, // Account for status bar
+    padding: 24,
     alignItems: 'center' as const,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 16,
+    marginHorizontal: 20,
+    maxWidth: 350,
+    alignSelf: 'center' as const,
   } as const,
   header: {
     alignItems: 'center' as const,

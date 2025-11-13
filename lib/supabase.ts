@@ -31,36 +31,14 @@ export interface Profile {
   household_id: string;
   auth_user_id?: string; // Only set for parents (links to Supabase auth)
   display_name: string;
-  avatar_emoji?: string; // Fun emoji avatars for kids
-  avatar_url?: string;
+  avatar_id?: string; // Avatar ID from AVATAR_OPTIONS
+  avatar_emoji?: string; // Legacy field - remove after migration
   profile_type: 'parent' | 'kid';
   role: 'admin' | 'member'; // admin = household creator, member = regular
   pin_hash?: string; // Optional PIN hash for profile
   total_xp: number;
-  current_level: number;
   created_at: string;
   updated_at: string;
-}
-
-export interface DeviceSession {
-  id: string;
-  household_id: string;
-  device_name?: string; // "Tommy's iPad", "Kitchen Tablet", etc.
-  platform?: string; // 'ios', 'android', 'web'
-  last_active: string;
-  created_at: string;
-}
-
-export interface HouseholdInvite {
-  id: string;
-  household_id: string;
-  invite_code: string;
-  invite_type: 'device' | 'email'; // device = join code, email = parent invite
-  created_by: string; // Profile ID who created invite
-  used_by_device?: string;
-  expires_at: string;
-  used_at?: string;
-  created_at: string;
 }
 
 export interface Chore {
@@ -156,6 +134,23 @@ export interface ChoreInstance {
   assignment_group?: string[]; // For group assignments
 }
 
+export interface ChoreCompletion {
+  id: string;
+  user_id: string;
+  chore_id: string;
+  chore_instance_id?: string;
+  household_id: string;
+  points_earned: number;
+  completed_at: string;
+  chore_title?: string;
+  chore_difficulty?: number;
+  assignment_strategy?: string;
+  notes?: string;
+  photo_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface QuestGenerationLog {
   id: string;
   household_id?: string;
@@ -206,11 +201,27 @@ export interface UserUnlock {
   unlocked_at: string;
 }
 
-export interface ProfileSettings {
+// Reward Pool System Types (Random Milestone Rewards)
+export type RewardUnlockType = 'avatar' | 'theme';
+
+export interface RewardPoolItem {
   id: string;
-  profile_id: string; // Changed from user_id to profile_id
-  active_background?: string;
-  active_icon?: string;
-  notification_settings: Record<string, any>;
+  reward_type: RewardUnlockType;
+  reward_id: string; // ID of the specific avatar/theme
+  name: string;
+  description?: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  is_active: boolean;
   created_at: string;
 }
+
+export interface UserRewardUnlock {
+  id: string;
+  profile_id: string;
+  reward_pool_id: string;
+  unlocked_at_level: number;
+  unlocked_at: string;
+}
+
+// Milestone levels are determined programmatically (level % 5 === 0)
+// This allows infinite scaling without database limitations

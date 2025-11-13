@@ -23,28 +23,26 @@ export default function ThemeSettings() {
   const successColor = useThemeColor('success');
 
   const handleBack = () => {
-    router.back();
+    router.push('/(tabs)/profile' as any);
   };
 
   return (
     <ThemedBackground overlay={true} overlayOpacity={0.1}>
-      <SafeAreaView style={styles.container} className="flex-1">
-        {/* Header */}
-        <View style={[styles.header, { borderBottomColor: useThemeColor('border') }]} className="flex-row items-center px-4 py-3 border-b">
-          <TouchableOpacity onPress={handleBack} style={styles.backButton} className="p-2 rounded-full bg-gray-100 bg-opacity-20">
+      <SafeAreaView style={[styles.container, { backgroundColor: useThemeColor('background') }]} edges={['left', 'right', 'bottom']}>
+        {/* Custom Back Button */}
+        <View style={styles.topSection}>
+          <TouchableOpacity onPress={handleBack} style={[styles.backButton, { backgroundColor: cardBackgroundColor }]}>
             <Ionicons name="chevron-back" size={24} color={primaryColor} />
           </TouchableOpacity>
-          <ThemedText type="title" style={styles.headerTitle} className="flex-1 text-center text-2xl font-bold">
+          <ThemedText style={[styles.title, { color: useThemeColor('text') }]}>
             🎨 Theme Settings
           </ThemedText>
-          <View style={styles.headerSpacer} className="w-10" />
         </View>
 
         <ScrollView 
           style={styles.scrollView} 
           contentContainerStyle={{ paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
-          className="flex-1"
         >
           {/* Current Theme Section */}
           <View style={styles.section} className="px-4 mb-8 mt-6">
@@ -107,23 +105,32 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
+  topSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 0.5,
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 30,
   },
   backButton: {
-    padding: 5,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  headerTitle: {
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
     flex: 1,
-    textAlign: 'center',
-    marginLeft: -34, // Compensate for back button width to keep title centered
-  },
-  headerSpacer: {
-    width: 34, // Same width as back button for balance
+    lineHeight: 36,
+    includeFontPadding: false,
   },
   scrollView: {
     flex: 1,

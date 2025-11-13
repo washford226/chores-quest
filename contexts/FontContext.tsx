@@ -3,7 +3,7 @@
  * Manages font selection and provides font configuration throughout the app
  */
 
-import { FontConfig, defaultFont, getFontById } from '@/constants/Fonts';
+import { FontConfig, availableFonts, defaultFont, getFontById } from '@/constants/Fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
@@ -11,6 +11,7 @@ interface FontContextValue {
   currentFont: FontConfig;
   setFont: (fontId: string) => void;
   isLoading: boolean;
+  availableFonts: FontConfig[];
 }
 
 const FontContext = createContext<FontContextValue | undefined>(undefined);
@@ -64,6 +65,7 @@ export const FontProvider: React.FC<FontProviderProps> = ({ children }) => {
     currentFont,
     setFont,
     isLoading,
+    availableFonts,
   };
 
   return (

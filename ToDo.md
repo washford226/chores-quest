@@ -12,12 +12,6 @@
   - [ ] Add level-up celebration animation
   - [ ] Test performance on older devices
 
-### Quest Management (Parent/Admin Features)
-- [ ] **Parents can manage quests**
-  - [ ] Set quest back to pending status
-  - [ ] Mark quests as complete for children
-  - [ ] Remove/delete quests entirely
-  - [ ] Edit existing quest details
 
 ### Quest History & Tracking
 - [ ] **Viewing completed quests**

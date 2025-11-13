@@ -5,6 +5,8 @@ import {
   Theme
 } from '@/constants/Themes';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useUnlockedThemeIds } from '@/lib/queries/levelRewards';
+import { useUserStore } from '@/lib/store';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
@@ -28,6 +30,8 @@ interface ThemePickerProps {
 
 export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
   const { currentTheme, setTheme } = useTheme();
+  const { activeProfile } = useUserStore();
+  const unlockedThemeIds = useUnlockedThemeIds(activeProfile?.id);
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'light' | 'dark'>('all');
   const [isChangingTheme, setIsChangingTheme] = useState(false);
 
@@ -47,6 +51,17 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
     
     if (theme.id === currentTheme.id) return;
 
+    // Check if theme is unlocked
+    const isUnlocked = unlockedThemeIds.includes(theme.id);
+    if (!isUnlocked) {
+      Alert.alert(
+        'Theme Locked 🔒',
+        'This theme will be unlocked as you level up! Keep completing chores to unlock new themes and avatars.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
     setIsChangingTheme(true);
     try {
       await setTheme(theme.id);
@@ -63,9 +78,11 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
 
   const renderThemeCard = (theme: Theme) => {
     const isSelected = theme.id === currentTheme.id;
+    const isUnlocked = unlockedThemeIds.includes(theme.id);
     const cardStyle = [
       styles.themeCard,
       isSelected && styles.selectedCard,
+      !isUnlocked && styles.lockedCard,
     ];
 
     const ThemeCardContent = () => (
@@ -74,6 +91,11 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
           <Text style={[styles.themeName, { color: theme.colors.text }]} className="text-lg font-bold">
             {theme.name}
           </Text>
+          {!isUnlocked && (
+            <View className="bg-gray-800 bg-opacity-80 px-2 py-1 rounded-full">
+              <Ionicons name="lock-closed" size={14} color="#ffffff" />
+            </View>
+          )}
         </View>
         
         {theme.description && (
@@ -93,6 +115,13 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
           <View style={styles.selectedBadge} className="flex-row items-center bg-green-100 px-3 py-1 rounded-full self-start">
             <Ionicons name="checkmark-circle" size={16} color="#28A745" />
             <Text style={styles.selectedText} className="text-green-700 text-xs font-medium ml-1">Active</Text>
+          </View>
+        )}
+        
+        {!isUnlocked && (
+          <View style={styles.lockedBadge} className="flex-row items-center bg-gray-800 bg-opacity-80 px-3 py-1 rounded-full self-start">
+            <Ionicons name="lock-closed" size={14} color="#ffffff" />
+            <Text style={styles.lockedText} className="text-white text-xs font-medium ml-1">Locked</Text>
           </View>
         )}
       </View>
@@ -160,7 +189,7 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
         showsHorizontalScrollIndicator={false}
         style={styles.categoryScroll}
         contentContainerStyle={styles.categoryContainer}
-        className="max-h-16"
+        className="max-h-20"
       >
         {categories.map((category) => (
           <TouchableOpacity
@@ -172,7 +201,7 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
                 { backgroundColor: currentTheme.colors.primary }
               ]
             ]}
-            className={`flex-row items-center px-4 py-3 mr-3 rounded-full ${
+            className={`flex-row items-center px-5 py-3 mr-3 rounded-full ${
               selectedCategory === category.id 
                 ? 'shadow-md' 
                 : 'bg-gray-100 bg-opacity-10'
@@ -181,7 +210,7 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
           >
             <Ionicons 
               name={category.icon as any} 
-              size={20} 
+              size={22} 
               color={
                 selectedCategory === category.id 
                   ? '#FFFFFF' 
@@ -196,7 +225,7 @@ export const ThemePicker: React.FC<ThemePickerProps> = ({ onClose }) => {
                   ? styles.selectedCategoryText
                   : { color: currentTheme.colors.textSecondary }
               ]}
-              className={`font-medium ${
+              className={`font-semibold text-base ${
                 selectedCategory === category.id ? 'text-white' : ''
               }`}
             >
@@ -235,7 +264,7 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   categoryScroll: {
-    maxHeight: 60,
+    maxHeight: 70,
   },
   categoryContainer: {
     paddingHorizontal: 20,
@@ -244,11 +273,12 @@ const styles = StyleSheet.create({
   categoryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     marginRight: 12,
-    borderRadius: 20,
+    borderRadius: 25,
     backgroundColor: 'rgba(0,0,0,0.05)',
+    minHeight: 44,
   },
   selectedCategoryButton: {
     elevation: 2,
@@ -259,8 +289,8 @@ const styles = StyleSheet.create({
   },
   categoryText: {
     marginLeft: 8,
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 16,
+    fontWeight: '600',
   },
   selectedCategoryText: {
     color: '#FFFFFF',
@@ -290,6 +320,9 @@ const styles = StyleSheet.create({
   selectedCard: {
     borderWidth: 3,
     borderColor: '#28A745',
+  },
+  lockedCard: {
+    opacity: 0.6,
   },
   backgroundImage: {
     flex: 1,
@@ -340,6 +373,21 @@ const styles = StyleSheet.create({
     color: '#28A745',
     fontSize: 12,
     fontWeight: '600',
+    marginLeft: 4,
+  },
+  lockedBadge: {
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  lockedText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#ffffff',
     marginLeft: 4,
   },
 });

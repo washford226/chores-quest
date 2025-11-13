@@ -1,29 +1,31 @@
-import { QuestCompletionNotification } from '@/components/QuestCompletionNotification';
+import { useAchievementNotifications } from '@/components/achievements/AchievementNotificationProvider';
 import { ThemedBackground } from '@/components/ThemedBackground';
 import { ThemedText } from '@/components/ThemedTextNew';
 import { ThemedView } from '@/components/ThemedViewNew';
+import { getThemeById } from '@/constants/Themes';
+import { useAvatarUnlock } from '@/contexts/AvatarUnlockContext';
+import { useLevelRewardNotification } from '@/contexts/LevelRewardNotificationContext';
 import { useThemeColor } from '@/contexts/ThemeContext';
+import { useThemeUnlock } from '@/contexts/ThemeUnlockContext';
+import { useXPBanner } from '@/contexts/XPBannerContext';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Animated, ScrollView, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCompleteChore, useCurrentWeekAllChoreInstances, useHouseholdRewards, useMyChoreInstances } from '../../lib/queries';
 import { calculateXPProgress, useAuthStore, useUserStore } from '../../lib/store';
+import { supabase } from '../../lib/supabase';
 
 export default function TodaysChoresScreen() {
   const { userId, isAuthenticated } = useAuthStore();
   const { activeProfile, currentHouseholdId } = useUserStore();
+  const { showLevelRewards } = useLevelRewardNotification();
+  const { showAvatarUnlock } = useAvatarUnlock();
+  const { showThemeUnlock } = useThemeUnlock();
+  const { showUnlocks: showAchievementUnlocks } = useAchievementNotifications();
+  const { showXPBanner } = useXPBanner();
   const [completedChores, setCompletedChores] = useState<Set<string>>(new Set());
   const [animatedValue] = useState(new Animated.Value(1));
-  const [showCompletionNotification, setShowCompletionNotification] = useState(false);
-  const [completionData, setCompletionData] = useState<{
-    xpGained: number;
-    oldLevel: number;
-    newLevel: number;
-    leveledUp: boolean;
-    availableRewards: any[];
-    choreName: string;
-  } | null>(null);
 
   // Theme colors
   const primaryColor = useThemeColor('primary');
@@ -172,14 +174,20 @@ export default function TodaysChoresScreen() {
   // Get stats for progress display
   const allChores = [...processedChores.personal, ...processedChores.group, ...processedChores.weekly];
   const todaysChores = [...processedChores.personal, ...processedChores.group];
-  const myPersonalChores = processedChores.personal.filter((chore: any) => !chore.completed);
-  const myGroupChores = processedChores.group.filter((chore: any) => !chore.my_part_completed);
-  const myWeeklyChores = processedChores.weekly.filter((chore: any) => !chore.completed);
+  const myPersonalChores = processedChores.personal.filter((chore: any) => !chore.completed && !completedChores.has(chore.id));
+  const myGroupChores = processedChores.group.filter((chore: any) => !chore.my_part_completed && !completedChores.has(chore.id));
+  const myWeeklyChores = processedChores.weekly.filter((chore: any) => !chore.completed && !completedChores.has(chore.id));
   
-  const completedTodayChores = todaysChores.filter((chore: any) => 
-    chore.completed || 
-    (chore.type === 'group' && chore.my_part_completed)
-  );
+  const completedTodayChores = [
+    ...todaysChores.filter((chore: any) => 
+      chore.completed || 
+      (chore.type === 'group' && chore.my_part_completed) ||
+      completedChores.has(chore.id)
+    ),
+    ...processedChores.weekly.filter((chore: any) => 
+      chore.completed || completedChores.has(chore.id)
+    )
+  ];
   
   const totalPointsToday = completedTodayChores.reduce((sum: number, chore: any) => {
     if (chore.type === 'group' && chore.my_part_completed) {
@@ -208,45 +216,135 @@ export default function TodaysChoresScreen() {
   const handleCompleteChore = (instanceId: string, choreData: any) => {
     if (completeChoreInstance.isPending) return;
 
+    console.log('🎯 Starting real chore completion for:', instanceId);
+    console.log('🎯 Chore data received:', choreData);
+
+    // IMMEDIATE UI FEEDBACK - Add to completed set right away
+    setCompletedChores(prev => new Set([...prev, instanceId]));
+
     // Calculate old level before completion
     const oldXP = activeProfile?.total_xp || 0;
     const oldLevel = calculateXPProgress(oldXP).level;
+
+    // OPTIMISTIC UI - Show XP animation immediately (all quests give 10 XP)
+    const xpGained = 10;
+    const newXP = oldXP + xpGained;
+    const newLevel = calculateXPProgress(newXP).level;
+    const leveledUp = newLevel > oldLevel;
+    const choreName = choreData?.name || choreData?.title || 'Completed Chore';
+
+    console.log(`📊 OPTIMISTIC XP: ${oldXP} → ${newXP} (gained ${xpGained}) | Level: ${oldLevel} → ${newLevel}`);
+    console.log('🎬 Setting up IMMEDIATE completion animation for:', choreName);
+
+    // Show XP banner IMMEDIATELY
+    showXPBanner({
+      amount: xpGained,
+      oldXP,
+      newXP,
+      questName: choreName,
+      oldLevel,
+      newLevel,
+      leveledUp
+    });
+
+    console.log('� Playing completion animation and showing notification...');
+
+    console.log('🎭 Showing XP banner...');
 
     completeChoreInstance.mutate(
       { instanceId },
       {
         onSuccess: (data) => {
-          const xpGained = data.points_awarded;
-          const newXP = oldXP + xpGained;
-          const newLevel = calculateXPProgress(newXP).level;
-          const leveledUp = newLevel > oldLevel;
-
-          // Filter rewards that the user can now afford
-          const affordableRewards = rewards.filter(reward => {
-            if (reward.reward_type === 'points') {
-              return newXP >= (reward.points_required || 0);
-            }
-            return false; // For now, only handle points-based rewards
-          });
-
-          // Set completion data for modal
-          setCompletionData({
-            xpGained,
-            oldLevel,
-            newLevel,
-            leveledUp,
-            availableRewards: affordableRewards.slice(0, 3), // Show max 3 rewards
-            choreName: choreData.name
-          });
-
-          // Play animations
-          playCompletionAnimation();
+          console.log('🎉 Chore completion successful:', data);
+          const actualXpGained = data.points_awarded;
           
-          // Show completion notification
-          setShowCompletionNotification(true);
+          // Verify our optimistic XP was correct (all quests should give 10 XP)
+          console.log(`✅ Confirmed XP gain: ${actualXpGained} (optimistic was correct: ${actualXpGained === xpGained})`);
+
+          // DEFER HEAVY OPERATIONS - Handle these after user sees immediate feedback
+          setTimeout(() => {
+            // Handle level rewards
+            if (data.level_rewards && data.level_rewards.length > 0) {
+              console.log(`🎁 Showing level rewards notification for level ${newLevel}`);
+              showLevelRewards(newLevel, data.level_rewards);
+              
+              // Process avatar and theme unlocks
+              const avatarRewards = data.level_rewards.filter((reward: any) => reward.reward_type === 'avatar');
+              const themeRewards = data.level_rewards.filter((reward: any) => reward.reward_type === 'theme');
+              
+              // Show avatar unlocks with delay
+              if (avatarRewards.length > 0) {
+                setTimeout(() => {
+                  avatarRewards.forEach((reward: any) => {
+                    showAvatarUnlock({
+                      id: reward.id,
+                      name: reward.name,
+                      description: reward.description || 'New avatar unlocked!',
+                      rarity: reward.rarity,
+                      unlockedAt: new Date().toISOString(),
+                      iconKey: reward.reward_id,
+                    });
+                  });
+                }, 1500); // Reduced from 2000
+              }
+              
+              // Show theme unlocks with delay
+              if (themeRewards.length > 0) {
+                setTimeout(() => {
+                  themeRewards.forEach((reward: any) => {
+                    const themeData = getThemeById(reward.id);
+                    showThemeUnlock({
+                      id: reward.id,
+                      name: reward.name,
+                      description: reward.description || 'New theme unlocked!',
+                      rarity: reward.rarity,
+                      unlockedAt: new Date().toISOString(),
+                      primaryColor: themeData?.colors.primary || '#4CAF50',
+                      secondaryColor: themeData?.colors.secondary || '#66BB6A',
+                      accentColor: themeData?.colors.accent || '#81C784',
+                      previewColors: [
+                        themeData?.colors.primary || '#4CAF50', 
+                        themeData?.colors.secondary || '#66BB6A', 
+                        themeData?.colors.accent || '#81C784', 
+                        themeData?.colors.success || '#A5D6A7'
+                      ],
+                      backgroundImage: themeData?.backgroundImage
+                    });
+                  });
+                }, 3000); // Reduced from 4000
+              }
+            }
+
+            // Handle achievement unlocks
+            if (data.achievements_unlocked && data.achievements_unlocked.length > 0) {
+              console.log('🏆 Achievements unlocked:', data.achievements_unlocked);
+              setTimeout(() => {
+                showAchievementUnlocks(data.achievements_unlocked);
+              }, 500); // Reduced from 1000
+            } else {
+              console.log('📝 No new achievements unlocked this time');
+            }
+
+            // Process available rewards asynchronously
+            const affordableRewards = rewards.filter(reward => {
+              if (reward.reward_type === 'points') {
+                return newXP >= (reward.points_required || 0);
+              }
+              return false;
+            });
+
+          }, 0); // Execute on next tick
         },
         onError: (error: any) => {
           console.error('Error completing chore:', error);
+          
+          // REVERT OPTIMISTIC UPDATE on error
+          setCompletedChores(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(instanceId);
+            return newSet;
+          });
+          
           Alert.alert('Error', 'Failed to complete chore. Please try again.');
         }
       }
@@ -341,24 +439,390 @@ export default function TodaysChoresScreen() {
     console.log(`🧪 Testing completion: ${randomScenario.name} (+${xpGained} XP)`);
     console.log(`📊 XP: ${oldXP} → ${newXP} ${leveledUp ? `🎉 LEVEL UP! ${oldLevel} → ${newLevel}` : ''}`);
 
-    // Set completion data for modal
-    setCompletionData({
-      xpGained,
+    // Show XP banner for test
+    showXPBanner({
+      amount: xpGained,
+      oldXP,
+      newXP,
+      questName: randomScenario.name,
       oldLevel,
       newLevel,
-      leveledUp,
-      availableRewards: testRewards.slice(0, 3),
-      choreName: randomScenario.name
+      leveledUp
     });
 
-    // Play animations
-    playCompletionAnimation();
+    console.log('🎬 Showing XP banner for test completion...');
+  };
+
+  // TEST FUNCTION - Test Achievement Unlock Animation
+  const handleTestAchievement = () => {
+    const testAchievements = [
+      {
+        achievement: {
+          id: 'first-quest',
+          title: 'First Quest Complete',
+          description: 'Complete your very first quest',
+          category: 'first_steps' as const,
+          type: 'milestone' as const,
+          trigger: 'chore_complete' as const,
+          icon: '🌟',
+          color: '#FFD700',
+          rarity: 'common' as const,
+          requirements: {
+            chores_completed: 1
+          },
+          points: 50,
+          hidden: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        },
+        user_achievement: {
+          id: 'ua-1',
+          user_id: activeProfile?.id || 'test-user',
+          achievement_id: 'first-quest',
+          unlocked_at: new Date().toISOString(),
+          notified: false,
+          featured: false
+        },
+        progress: {
+          id: 'progress-1',
+          user_id: activeProfile?.id || 'test-user',
+          achievement_id: 'first-quest',
+          current_progress: 1,
+          target_progress: 1,
+          completed: true,
+          last_updated: new Date().toISOString()
+        },
+        is_new: true
+      },
+      {
+        achievement: {
+          id: 'early-bird',
+          title: 'Early Bird',
+          description: 'Complete a quest before 8 AM',
+          category: 'special' as const,
+          type: 'special' as const,
+          trigger: 'chore_complete' as const,
+          icon: '🐦',
+          color: '#87CEEB',
+          rarity: 'rare' as const,
+          requirements: {
+            chores_completed: 1
+          },
+          points: 25,
+          hidden: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        },
+        user_achievement: {
+          id: 'ua-2',
+          user_id: activeProfile?.id || 'test-user',
+          achievement_id: 'early-bird',
+          unlocked_at: new Date().toISOString(),
+          notified: false,
+          featured: false
+        },
+        progress: {
+          id: 'progress-2',
+          user_id: activeProfile?.id || 'test-user',
+          achievement_id: 'early-bird',
+          current_progress: 1,
+          target_progress: 1,
+          completed: true,
+          last_updated: new Date().toISOString()
+        },
+        is_new: true
+      }
+    ];
+
+    console.log('🏆 Testing achievement unlock animation');
+    showAchievementUnlocks(testAchievements);
+  };
+
+  // TEST FUNCTION - Test Avatar Unlock Animation
+  const handleTestAvatar = () => {
+    const testAvatars = [
+      {
+        id: 'test-avatar-1',
+        name: 'Warrior Champion',
+        description: 'A brave warrior ready for any quest!',
+        rarity: 'epic' as const,
+        unlockedAt: new Date().toISOString(),
+        iconKey: 'warrior',
+      },
+      {
+        id: 'test-avatar-2',
+        name: 'Mystical Mage',
+        description: 'Master of arcane arts and magical quests.',
+        rarity: 'rare' as const,
+        unlockedAt: new Date().toISOString(),
+        iconKey: 'mage',
+      },
+      {
+        id: 'test-avatar-3',
+        name: 'Swift Archer',
+        description: 'Precise and agile, perfect for stealth missions.',
+        rarity: 'common' as const,
+        unlockedAt: new Date().toISOString(),
+        iconKey: 'archer',
+      },
+      {
+        id: 'test-avatar-4',
+        name: 'Shadow Rogue',
+        description: 'A legendary figure who moves in shadows.',
+        rarity: 'legendary' as const,
+        unlockedAt: new Date().toISOString(),
+        iconKey: 'rogue',
+      }
+    ];
+
+    const randomAvatar = testAvatars[Math.floor(Math.random() * testAvatars.length)];
+    console.log(`🎭 Testing avatar unlock: ${randomAvatar.name} (${randomAvatar.rarity})`);
+    showAvatarUnlock(randomAvatar);
+  };
+
+  // TEST FUNCTION - Test Theme Unlock Animation
+  const handleTestTheme = () => {
+    const testThemes = [
+      {
+        id: 'test-theme-1',
+        name: 'Ocean',
+        description: 'Dive into the calming depths of the sea',
+        rarity: 'rare' as const,
+        unlockedAt: new Date().toISOString(),
+        primaryColor: '#1E40AF',
+        secondaryColor: '#3B82F6',
+        accentColor: '#60A5FA',
+        previewColors: ['#1E40AF', '#3B82F6', '#60A5FA', '#93C5FD'],
+        backgroundImage: require('@/assets/images/themes/backgrounds/Ocean.jpg')
+      },
+      {
+        id: 'test-theme-2',
+        name: 'Dungeon',
+        description: 'Dark and mysterious underground chambers',
+        rarity: 'epic' as const,
+        unlockedAt: new Date().toISOString(),
+        primaryColor: '#4B5563',
+        secondaryColor: '#6B7280',
+        accentColor: '#9CA3AF',
+        previewColors: ['#4B5563', '#6B7280', '#9CA3AF', '#D1D5DB'],
+        backgroundImage: require('@/assets/images/themes/backgrounds/Dungeon.jpg')
+      },
+      {
+        id: 'test-theme-3',
+        name: 'Purple Forest',
+        description: 'Mystical woodland with magical purple hues',
+        rarity: 'legendary' as const,
+        unlockedAt: new Date().toISOString(),
+        primaryColor: '#7C3AED',
+        secondaryColor: '#8B5CF6',
+        accentColor: '#A78BFA',
+        previewColors: ['#7C3AED', '#8B5CF6', '#A78BFA', '#C4B5FD'],
+        backgroundImage: require('@/assets/images/themes/backgrounds/Purple_Forest.jpg')
+      },
+      {
+        id: 'test-theme-4',
+        name: 'Forest',
+        description: 'Lush green woodland adventure',
+        rarity: 'common' as const,
+        unlockedAt: new Date().toISOString(),
+        primaryColor: '#16A34A',
+        secondaryColor: '#22C55E',
+        accentColor: '#4ADE80',
+        previewColors: ['#16A34A', '#22C55E', '#4ADE80', '#86EFAC'],
+        backgroundImage: require('@/assets/images/themes/backgrounds/Forest.jpg')
+      },
+      {
+        id: 'test-theme-5',
+        name: 'Village',
+        description: 'Cozy medieval village life',
+        rarity: 'rare' as const,
+        unlockedAt: new Date().toISOString(),
+        primaryColor: '#D97706',
+        secondaryColor: '#F59E0B',
+        accentColor: '#FBBF24',
+        previewColors: ['#D97706', '#F59E0B', '#FBBF24', '#FDE68A'],
+        backgroundImage: require('@/assets/images/themes/backgrounds/Village.jpg')
+      }
+    ];
+
+    const randomTheme = testThemes[Math.floor(Math.random() * testThemes.length)];
+    console.log(`🎨 Testing theme unlock: ${randomTheme.name} (${randomTheme.rarity})`);
+    showThemeUnlock(randomTheme);
+  };
+
+  // TEST FUNCTION - Test All Animations in Sequence
+  const handleTestAllAnimations = () => {
+    console.log('🎬 Testing all animations in sequence');
     
-    // Show completion notification
-    setShowCompletionNotification(true);
+    // Start with quest completion
+    handleTestCompletion();
+    
+    // Achievement after 2 seconds
+    setTimeout(() => {
+      handleTestAchievement();
+    }, 2000);
+    
+    // Avatar after 6 seconds (giving achievement time to be seen)
+    setTimeout(() => {
+      handleTestAvatar();
+    }, 6000);
+    
+    // Theme after 10 seconds
+    setTimeout(() => {
+      handleTestTheme();
+    }, 10000);
+  };
+
+  // TEST FUNCTION - Add 500 XP for fast level testing
+  const handleAdd10XP = async () => {
+    if (!activeProfile?.id || !currentHouseholdId) return;
+    
+    console.log('🔥 Adding 500 XP for fast level testing...');
+    
+    const oldXP = activeProfile.total_xp || 0;
+    const oldLevel = calculateXPProgress(oldXP).level;
+    const newXP = oldXP + 500;
+    const newLevel = calculateXPProgress(newXP).level;
+    const leveledUp = newLevel > oldLevel;
+    
+    console.log(`📊 Manual XP: ${oldXP} → ${newXP} | Level: ${oldLevel} → ${newLevel}${leveledUp ? ' 🎉 LEVEL UP!' : ''}`);
+
+    try {
+      // Update XP in database
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ total_xp: newXP })
+        .eq('id', activeProfile.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      console.log('✅ XP updated in database successfully');
+      
+      // Update the user store to reflect the new XP immediately
+      const { setActiveProfile } = useUserStore.getState();
+      setActiveProfile({ 
+        ...activeProfile, 
+        total_xp: newXP 
+      });
+
+      // Check for milestone rewards if leveled up (new random system)
+      if (leveledUp) {
+        console.log('🎁 Checking for milestone rewards...');
+        
+        // Check each level between oldLevel and newLevel for milestones
+        for (let level = oldLevel + 1; level <= newLevel; level++) {
+          // Check if this level is a milestone (every 5 levels)
+          if (level > 0 && level % 5 === 0) {
+            console.log(`🎯 Reached milestone level: ${level}`);
+            
+            // Get user's existing unlocks to avoid duplicates
+            const { data: existingUnlocks } = await supabase
+              .from('user_reward_unlocks')
+              .select('reward_pool_id')
+              .eq('profile_id', activeProfile.id);
+            
+            const existingRewardIds = existingUnlocks?.map(unlock => unlock.reward_pool_id) || [];
+            
+            try {
+              // Query all available rewards from the pool, excluding already unlocked
+              let query = supabase
+                .from('reward_pool')
+                .select('*')
+                .eq('is_active', true);
+              
+              // Only add exclusion filter if user has existing unlocks
+              if (existingRewardIds.length > 0) {
+                query = query.not('id', 'in', `(${existingRewardIds.join(',')})`);
+              }
+              
+              const { data: availableRewards, error: rewardsError } = await query;
+              
+              if (rewardsError) {
+                console.error(`❌ Error fetching available rewards for milestone ${level}:`, rewardsError);
+                continue;
+              }
+              
+              const eligibleRewards = availableRewards || [];
+              
+              if (eligibleRewards.length > 0) {
+                // Select a random reward from available pool
+                const randomReward = eligibleRewards[Math.floor(Math.random() * eligibleRewards.length)];
+                
+                console.log(`🎁 Selected random reward for level ${level}:`, randomReward);
+                
+                // Unlock the reward in database
+                const { error: unlockError } = await supabase
+                  .from('user_reward_unlocks')
+                  .insert({
+                    profile_id: activeProfile.id,
+                    reward_pool_id: randomReward.id,
+                    unlocked_at_level: level
+                  });
+                
+                if (unlockError) {
+                  console.error('❌ Failed to unlock reward in database:', unlockError);
+                  continue;
+                }
+                
+                console.log('✅ Reward unlocked in database:', randomReward.id);
+                
+                // Add to existing rewards to avoid duplicates in same session
+                existingRewardIds.push(randomReward.id);
+                
+                // Show unlock animation based on reward type
+                setTimeout(() => {
+                  if (randomReward.reward_type === 'avatar') {
+                    showAvatarUnlock({
+                      id: randomReward.reward_id,
+                      name: randomReward.name,
+                      description: randomReward.description || `Unlocked at level ${level}!`,
+                      rarity: randomReward.rarity,
+                      unlockedAt: new Date().toISOString(),
+                      iconKey: randomReward.reward_id,
+                    });
+                  } else if (randomReward.reward_type === 'theme') {
+                    // Get the actual theme data for proper colors
+                    const themeData = getThemeById(randomReward.reward_id);
+                    
+                    showThemeUnlock({
+                      id: randomReward.reward_id,
+                      name: randomReward.name,
+                      description: randomReward.description || `Unlocked at level ${level}!`,
+                      rarity: randomReward.rarity,
+                      unlockedAt: new Date().toISOString(),
+                      primaryColor: themeData?.colors.primary || '#4CAF50',
+                      secondaryColor: themeData?.colors.secondary || '#66BB6A',
+                      accentColor: themeData?.colors.accent || '#81C784',
+                      previewColors: [
+                        themeData?.colors.primary || '#4CAF50', 
+                        themeData?.colors.secondary || '#66BB6A', 
+                        themeData?.colors.accent || '#81C784', 
+                        themeData?.colors.success || '#A5D6A7'
+                      ],
+                      backgroundImage: themeData?.backgroundImage
+                    });
+                  }
+                }, 2000 + ((level - oldLevel - 1) * 3000)); // Stagger animations for multiple milestones
+              } else {
+                console.log(`📦 No available rewards remaining for milestone level ${level} (all unlocked!)`);
+              }
+            } catch (rewardError) {
+              console.error(`❌ Failed to process reward for milestone level ${level}:`, rewardError);
+            }
+          }
+        }
+      } // End if leveledUp
+
+      console.log('✅ Manual XP addition with new random reward system successful');
+    } catch (error) {
+      console.error('❌ Failed to add XP:', error);
+    }
   };
 
   // If no profile selected, show message to join one
+
   if (!activeProfile) {
     return (
       <ThemedBackground overlay={true} overlayOpacity={0.1}>
@@ -418,14 +882,67 @@ export default function TodaysChoresScreen() {
             </ThemedView>
           </Animated.View>
 
-          {/* TEST BUTTON - Remove in production */}
+          {/* TEST BUTTONS SECTION - Remove in production */}
           <ThemedView style={styles.testButtonContainer}>
+            <ThemedText style={styles.testSectionTitle}>
+              🧪 Animation Test Suite
+            </ThemedText>
+            
+            {/* Individual Test Buttons */}
+            <View style={styles.testButtonRow}>
+              <TouchableOpacity 
+                style={[styles.testButtonSmall, { backgroundColor: warningColor }]}
+                onPress={handleTestCompletion}
+              >
+                <ThemedText style={styles.testButtonSmallText}>
+                  🏆 Quest
+                </ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={[styles.testButtonSmall, { backgroundColor: successColor }]}
+                onPress={handleTestAchievement}
+              >
+                <ThemedText style={styles.testButtonSmallText}>
+                  🌟 Achievement
+                </ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={[styles.testButtonSmall, { backgroundColor: infoColor }]}
+                onPress={handleTestAvatar}
+              >
+                <ThemedText style={styles.testButtonSmallText}>
+                  🎭 Avatar
+                </ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={[styles.testButtonSmall, { backgroundColor: primaryColor }]}
+                onPress={handleTestTheme}
+              >
+                <ThemedText style={styles.testButtonSmallText}>
+                  🎨 Theme
+                </ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={[styles.testButtonSmall, { backgroundColor: '#FF9500' }]}
+                onPress={handleAdd10XP}
+              >
+                <ThemedText style={styles.testButtonSmallText}>
+                  � +500 XP
+                </ThemedText>
+              </TouchableOpacity>
+            </View>
+
+            {/* Test All Button */}
             <TouchableOpacity 
-              style={[styles.testButton, { backgroundColor: warningColor }]}
-              onPress={handleTestCompletion}
+              style={[styles.testButton, { backgroundColor: errorColor }]}
+              onPress={handleTestAllAnimations}
             >
               <ThemedText style={styles.testButtonText}>
-                🧪 Test Quest Completion
+                🎬 Test All Animations (Sequence)
               </ThemedText>
             </TouchableOpacity>
           </ThemedView>
@@ -594,13 +1111,6 @@ export default function TodaysChoresScreen() {
           )}
         </ScrollView>
       </SafeAreaView>
-
-      {/* Quest Completion Notification */}
-      <QuestCompletionNotification
-        visible={showCompletionNotification}
-        completionData={completionData}
-        onAnimationComplete={() => setShowCompletionNotification(false)}
-      />
     </ThemedBackground>
   );
 }
@@ -608,6 +1118,14 @@ export default function TodaysChoresScreen() {
 // Individual Chore Card Component
 const ChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, completedChores, primaryColor, successColor, infoColor }: any) => {
   const isCompleted = chore.completed || completedChores.has(chore.id);
+  const [isProcessing, setIsProcessing] = React.useState(false);
+  
+  const handleComplete = () => {
+    setIsProcessing(true);
+    onComplete(chore.id, chore);
+    // Reset processing state after a short delay
+    setTimeout(() => setIsProcessing(false), 2000);
+  };
   
   const getTypeLabel = (chore: any) => {
     if (chore.due_date === 'today') return 'Today';
@@ -662,13 +1180,14 @@ const ChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, completed
       <TouchableOpacity 
         style={[
           styles.completeButton,
-          { backgroundColor: isCompleted ? successColor : primaryColor }
+          { backgroundColor: isCompleted ? successColor : primaryColor },
+          isProcessing && { opacity: 0.7 }
         ]}
-        onPress={() => !isCompleted && onComplete(chore.id, chore)}
-        disabled={isCompleted}
+        onPress={handleComplete}
+        disabled={isCompleted || isProcessing}
       >
         <ThemedText style={styles.completeButtonText}>
-          {isCompleted ? '✅ Complete' : '⚔️ Complete Quest'}
+          {isProcessing ? '⏳ Completing...' : isCompleted ? '✅ Complete' : '⚔️ Complete Quest'}
         </ThemedText>
       </TouchableOpacity>
     </ThemedView>
@@ -678,6 +1197,14 @@ const ChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, completed
 // Group Chore Card Component
 const GroupChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, completedChores, successColor, infoColor }: any) => {
   const isCompleted = chore.completed || chore.my_part_completed || completedChores.has(chore.id);
+  const [isProcessing, setIsProcessing] = React.useState(false);
+  
+  const handleComplete = () => {
+    setIsProcessing(true);
+    onComplete(chore.id, chore);
+    // Reset processing state after a short delay
+    setTimeout(() => setIsProcessing(false), 2000);
+  };
   
   const getTypeLabel = (chore: any) => {
     if (chore.due_date === 'today') return 'Today';
@@ -748,13 +1275,14 @@ const GroupChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, comp
       <TouchableOpacity 
         style={[
           styles.completeButton,
-          { backgroundColor: isCompleted ? successColor : infoColor }
+          { backgroundColor: isCompleted ? successColor : infoColor },
+          isProcessing && { opacity: 0.7 }
         ]}
-        onPress={() => !isCompleted && onComplete(chore.id, chore)}
-        disabled={isCompleted}
+        onPress={handleComplete}
+        disabled={isCompleted || isProcessing}
       >
         <ThemedText style={styles.completeButtonText}>
-          {isCompleted ? '✅ Your Part Complete' : '🤝 Complete Your Part'}
+          {isProcessing ? '⏳ Completing...' : isCompleted ? '✅ Your Part Complete' : '🤝 Complete Your Part'}
         </ThemedText>
       </TouchableOpacity>
     </ThemedView>
@@ -833,6 +1361,38 @@ const createStyles = (colors: {
     testButtonContainer: {
       paddingHorizontal: 4,
       paddingVertical: 10,
+      marginBottom: 20,
+    } as const,
+    testSectionTitle: {
+      fontSize: 16,
+      fontWeight: 'bold' as const,
+      color: colors.textColor,
+      textAlign: 'center' as const,
+      marginBottom: 12,
+    } as const,
+    testButtonRow: {
+      flexDirection: 'row' as const,
+      justifyContent: 'space-between' as const,
+      gap: 8,
+      marginBottom: 12,
+    } as const,
+    testButtonSmall: {
+      flex: 1,
+      paddingVertical: 8,
+      paddingHorizontal: 8,
+      borderRadius: 16,
+      alignItems: 'center' as const,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 3,
+      elevation: 2,
+    } as const,
+    testButtonSmallText: {
+      color: '#fff',
+      fontSize: 12,
+      fontWeight: '600' as const,
+      textAlign: 'center' as const,
     } as const,
     testButton: {
       paddingVertical: 12,

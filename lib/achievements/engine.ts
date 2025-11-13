@@ -6,13 +6,13 @@
 
 import { supabase } from '../supabase';
 import {
-    Achievement,
-    AchievementCheck,
-    AchievementContext,
-    AchievementProgress,
-    AchievementRequirement,
-    AchievementUnlock,
-    UserAchievement
+  Achievement,
+  AchievementCheck,
+  AchievementContext,
+  AchievementProgress,
+  AchievementRequirement,
+  AchievementUnlock,
+  UserAchievement
 } from './types';
 
 export class AchievementEngine {
@@ -338,15 +338,16 @@ export class AchievementEngine {
   
   private static async getUserChoreCount(userId: string, requirements: AchievementRequirement): Promise<number> {
     let query = supabase
-      .from('chore_completions')
+      .from('chore_instances')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId);
+      .eq('completed_by', userId)
+      .eq('status', 'completed');
     
     // Add timeframe filter if specified
     if (requirements.timeframe === 'daily') {
       const today = new Date().toISOString().split('T')[0];
-      query = query.gte('completed_at', `${today}T00:00:00.000Z`)
-                  .lt('completed_at', `${today}T23:59:59.999Z`);
+      query = query.gte('updated_at', `${today}T00:00:00.000Z`)
+                  .lt('updated_at', `${today}T23:59:59.999Z`);
     }
     
     // Add collaboration filter if specified
@@ -409,11 +410,12 @@ export class AchievementEngine {
     const today = new Date().toISOString().split('T')[0];
     
     const { count, error } = await supabase
-      .from('chore_completions')
+      .from('chore_instances')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .gte('completed_at', `${today}T00:00:00.000Z`)
-      .lt('completed_at', `${today}T23:59:59.999Z`);
+      .eq('completed_by', userId)
+      .eq('status', 'completed')
+      .gte('updated_at', `${today}T00:00:00.000Z`)
+      .lt('updated_at', `${today}T23:59:59.999Z`);
     
     return count || 0;
   }

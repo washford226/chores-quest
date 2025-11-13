@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Avatar } from '../../components/Avatar';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useAuthStore, useUserStore } from '../../lib/store';
@@ -81,7 +82,9 @@ export default function ProfileSelectorScreen() {
             }
           }
         ],
-        'secure-text'
+        'secure-text',
+        '',
+        'numeric'
       );
     } else {
       // For kids, go directly to their dashboard (or ask for kid PIN if set)
@@ -105,7 +108,9 @@ export default function ProfileSelectorScreen() {
               }
             }
           ],
-          'secure-text'
+          'secure-text',
+          '',
+          'numeric'
         );
       } else {
         // No PIN required, go straight to kid dashboard
@@ -120,44 +125,6 @@ export default function ProfileSelectorScreen() {
       'Add Profile',
       'Ask a parent to help you add a new profile to the household',
       [{ text: 'OK' }]
-    );
-  };
-
-  const handleSwitchHousehold = () => {
-    Alert.alert(
-      'Switch Household',
-      'Do you want to join a different household?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Join Another Household',
-          onPress: () => router.push('/auth/join-household' as any)
-        }
-      ]
-    );
-  };
-
-  const handleSignOut = async () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await supabase.auth.signOut();
-              clearUserData();
-              setAuthenticated(false);
-              router.replace('/auth/index' as any);
-            } catch (error) {
-              console.error('Error signing out:', error);
-            }
-          }
-        }
-      ]
     );
   };
 
@@ -236,11 +203,11 @@ export default function ProfileSelectorScreen() {
               onPress={() => handleProfileSelect(profile)}
             >
               <View style={styles.avatarContainer} className="relative mb-4">
-                <View className="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl items-center justify-center shadow-sm">
-                  <ThemedText style={styles.avatar} className="text-4xl">
-                    {profile.avatar_emoji}
-                  </ThemedText>
-                </View>
+                <Avatar 
+                  avatar={profile.avatar_id} 
+                  size={80}
+                  style={{ backgroundColor: 'transparent' }}
+                />
                 {profile.role === 'admin' && (
                   <View style={styles.crownBadge} className="absolute -top-2 -right-2 w-8 h-8 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-2xl items-center justify-center shadow-lg">
                     <ThemedText style={styles.crown} className="text-lg">👑</ThemedText>
@@ -283,35 +250,24 @@ export default function ProfileSelectorScreen() {
 
         {/* Bottom Actions */}
         <View style={styles.bottomActions} className="mb-8 space-y-3">
-          <TouchableOpacity 
-            style={styles.switchButton} 
-            className="bg-white rounded-2xl p-5 items-center shadow-lg border border-gray-200 active:scale-95 transition-transform"
-            onPress={handleSwitchHousehold}
-          >
-            <ThemedText style={styles.switchButtonText} className="text-lg font-semibold text-gray-700">
-              🔄 Switch Household
-            </ThemedText>
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={styles.manageButton} 
-            className="bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl p-5 items-center shadow-lg active:scale-95 transition-transform"
-            onPress={() => router.push('/auth/household-settings' as any)}
-          >
-            <ThemedText style={styles.manageButtonText} className="text-lg font-bold text-white">
-              ⚙️ Manage Household
-            </ThemedText>
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={styles.signOutButton} 
-            className="bg-gradient-to-r from-red-500 to-pink-600 rounded-2xl p-5 items-center shadow-lg active:scale-95 transition-transform"
-            onPress={handleSignOut}
-          >
-            <ThemedText style={styles.signOutButtonText} className="text-lg font-bold text-white">
-              🚪 Sign Out
-            </ThemedText>
-          </TouchableOpacity>
+          {/* Only show Manage Household button if there are parent profiles */}
+          {profiles.some(profile => profile.profile_type === 'parent') && (
+            <TouchableOpacity 
+              style={styles.manageButton} 
+              className="bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl p-5 items-center shadow-lg active:scale-95 transition-transform"
+              onPress={() => {
+                Alert.alert(
+                  'Parent Access Required',
+                  'Only parents can access household settings. Please switch to a parent profile first.',
+                  [{ text: 'OK' }]
+                );
+              }}
+            >
+              <ThemedText style={styles.manageButtonText} className="text-lg font-bold text-white">
+                ⚙️ Parent Settings
+              </ThemedText>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Instructions */}
@@ -458,25 +414,6 @@ const styles = StyleSheet.create({
   bottomActions: {
     marginBottom: 30,
   },
-  switchButton: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  switchButtonText: {
-    fontSize: 16,
-    color: '#2c3e50',
-  },
   manageButton: {
     backgroundColor: '#34C759',
     borderRadius: 12,
@@ -484,17 +421,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   manageButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: 'white',
-  },
-  signOutButton: {
-    backgroundColor: '#FF6B6B',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-  },
-  signOutButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: 'white',

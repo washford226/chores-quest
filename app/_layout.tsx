@@ -9,8 +9,13 @@ import 'react-native-reanimated';
 import { useAuthStore, useUserStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 
+import { AchievementNotificationProvider } from '@/components/achievements/AchievementNotificationProvider';
+import { AvatarUnlockProvider } from '@/contexts/AvatarUnlockContext';
 import { FontProvider } from '@/contexts/FontContext';
+import { LevelRewardNotificationProvider } from '@/contexts/LevelRewardNotificationContext';
 import { ThemeProvider as ChoresQuestThemeProvider } from '@/contexts/ThemeContext';
+import { ThemeUnlockProvider } from '@/contexts/ThemeUnlockContext';
+import { XPBannerProvider } from '@/contexts/XPBannerContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
 export default function RootLayout() {
@@ -100,18 +105,29 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <ChoresQuestThemeProvider>
         <FontProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack initialRouteName="index">
-              <Stack.Screen name="index" options={{ headerShown: false }} />
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="(quests)/create" options={{ headerShown: false }} />
-              <Stack.Screen name="(rewards)/manage" options={{ headerShown: false }} />
-              <Stack.Screen name="auth" options={{ headerShown: false }} />
-              <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
-              <Stack.Screen name="+not-found" />
-            </Stack>
-            <StatusBar style="auto" />
-          </ThemeProvider>
+          <LevelRewardNotificationProvider>
+            <AvatarUnlockProvider>
+              <ThemeUnlockProvider>
+                <XPBannerProvider>
+                  <AchievementNotificationProvider>
+                  <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+                    <Stack initialRouteName="index">
+                      <Stack.Screen name="index" options={{ headerShown: false }} />
+                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                      <Stack.Screen name="(screens)" options={{ headerShown: false }} />
+                      <Stack.Screen name="(quests)/create" options={{ headerShown: false }} />
+                      <Stack.Screen name="(rewards)/manage" options={{ headerShown: false }} />
+                      <Stack.Screen name="auth" options={{ headerShown: false }} />
+                      <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
+                      <Stack.Screen name="+not-found" />
+                    </Stack>
+                    <StatusBar style="auto" />
+                  </ThemeProvider>
+                </AchievementNotificationProvider>
+              </XPBannerProvider>
+            </ThemeUnlockProvider>
+          </AvatarUnlockProvider>
+          </LevelRewardNotificationProvider>
         </FontProvider>
       </ChoresQuestThemeProvider>
     </QueryClientProvider>
