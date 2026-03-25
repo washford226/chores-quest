@@ -83,7 +83,6 @@ describe('UserStore', () => {
         profile_type: 'parent' as const,
         role: 'admin' as const,
         total_xp: 0,
-        current_level: 1,
         created_at: '2025-01-01',
         updated_at: '2025-01-01',
       };
@@ -107,7 +106,6 @@ describe('UserStore', () => {
           profile_type: 'parent' as const,
           role: 'admin' as const,
           total_xp: 100,
-          current_level: 2,
           created_at: '2025-01-01',
           updated_at: '2025-01-01',
         },
@@ -118,7 +116,6 @@ describe('UserStore', () => {
           profile_type: 'kid' as const,
           role: 'member' as const,
           total_xp: 50,
-          current_level: 1,
           created_at: '2025-01-01',
           updated_at: '2025-01-01',
         },
@@ -154,7 +151,6 @@ describe('UserStore', () => {
         profile_type: 'parent' as const,
         role: 'admin' as const,
         total_xp: 0,
-        current_level: 1,
         created_at: '2025-01-01',
         updated_at: '2025-01-01',
       };

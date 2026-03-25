@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Avatar } from '../../components/Avatar';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useUserStore } from '../../lib/store';
@@ -9,7 +10,7 @@ import { supabase } from '../../lib/supabase';
 interface Profile {
   id: string;
   display_name: string;
-  avatar_emoji: string;
+  avatar_id: string;
   profile_type: 'parent' | 'kid';
   role?: 'admin' | 'member';
   pin_hash?: string;
@@ -134,7 +135,7 @@ export default function HouseholdSettingsScreen() {
       <ThemedView style={styles.container} className="flex-1 bg-gradient-to-br from-blue-50 to-indigo-100 justify-center items-center">
         <View className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
           <View className="items-center">
-            <ThemedText className="text-2xl mb-4">⏳</ThemedText>
+            <ThemedText className="text-2xl mb-4">Loading...</ThemedText>
             <ThemedText style={styles.loadingText} className="text-lg font-semibold text-gray-700">
               Loading household settings...
             </ThemedText>
@@ -153,7 +154,7 @@ export default function HouseholdSettingsScreen() {
         onPress={() => router.back()}
       >
         <ThemedText style={styles.backButtonText} className="text-lg font-semibold text-blue-600">
-          ← Back
+          Back
         </ThemedText>
       </TouchableOpacity>
 
@@ -162,7 +163,7 @@ export default function HouseholdSettingsScreen() {
         {household && (
           <View style={styles.section} className="mb-8">
             <ThemedText style={styles.sectionTitle} className="text-2xl font-bold text-gray-800 mb-4">
-              🏰 Household
+              Household
             </ThemedText>
             <View style={styles.card} className="bg-white rounded-3xl p-6 shadow-xl border border-gray-100">
               <ThemedText style={styles.householdName} className="text-3xl font-bold text-center mb-6 text-gray-800">
@@ -171,7 +172,7 @@ export default function HouseholdSettingsScreen() {
               
               <View style={styles.inviteCodeContainer} className="items-center mb-6">
                 <ThemedText style={styles.inviteLabel} className="text-lg font-semibold text-gray-600 mb-3">
-                  📨 Invite Code:
+                  Invite Code:
                 </ThemedText>
                 <View style={styles.inviteCodeBox} className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-400 rounded-2xl px-6 py-4 shadow-sm">
                   <ThemedText style={styles.inviteCode} className="text-3xl font-bold text-green-600 tracking-wider">
@@ -186,13 +187,13 @@ export default function HouseholdSettingsScreen() {
                 onPress={handleShareInviteCode}
               >
                 <ThemedText style={styles.shareButtonText} className="text-white text-lg font-bold">
-                  📤 Share Invite Code
+                  Share Invite Code
                 </ThemedText>
               </TouchableOpacity>
               
               <View className="bg-blue-50 border border-blue-200 rounded-xl p-4">
                 <ThemedText style={styles.helperText} className="text-center text-sm text-blue-700 leading-5">
-                  💡 Use this code to add this household to other devices and invite family members
+                  Use this code to add this household to other devices and invite family members
                 </ThemedText>
               </View>
             </View>
@@ -203,7 +204,7 @@ export default function HouseholdSettingsScreen() {
         <View style={styles.section} className="mb-8">
           <View style={styles.sectionHeader} className="flex-row justify-between items-center mb-4">
             <ThemedText style={styles.sectionTitle} className="text-2xl font-bold text-gray-800">
-              👥 Family Profiles
+              Family Profiles
             </ThemedText>
             <TouchableOpacity 
               style={styles.addButton} 
@@ -219,11 +220,11 @@ export default function HouseholdSettingsScreen() {
           {profiles.map((profile) => (
             <View key={profile.id} style={styles.profileCard} className="bg-white rounded-2xl p-5 mb-4 flex-row justify-between items-center shadow-lg border border-gray-100">
               <View style={styles.profileInfo} className="flex-row items-center flex-1">
-                <View className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl items-center justify-center mr-4 shadow-sm">
-                  <ThemedText style={styles.profileAvatar} className="text-3xl">
-                    {profile.avatar_emoji}
-                  </ThemedText>
-                </View>
+                <Avatar 
+                  avatar={profile.avatar_id} 
+                  size={64}
+                  style={{ marginRight: 16 }}
+                />
                 <View style={styles.profileDetails} className="flex-1">
                   <View style={styles.profileNameRow} className="flex-row items-center mb-1">
                     <ThemedText style={styles.profileName} className="text-xl font-bold text-gray-800">
@@ -231,7 +232,7 @@ export default function HouseholdSettingsScreen() {
                     </ThemedText>
                     {profile.role === 'admin' && (
                       <View className="ml-2 bg-yellow-100 px-2 py-1 rounded-full">
-                        <ThemedText style={styles.crown} className="text-lg">👑</ThemedText>
+                        <ThemedText style={styles.crown} className="text-lg">PARENT</ThemedText>
                       </View>
                     )}
                   </View>
@@ -243,7 +244,7 @@ export default function HouseholdSettingsScreen() {
                     </View>
                     <View className={`px-3 py-1 rounded-full ${profile.pin_hash ? 'bg-blue-100' : 'bg-gray-100'}`}>
                       <ThemedText className={`text-xs font-semibold ${profile.pin_hash ? 'text-blue-700' : 'text-gray-600'}`}>
-                        {profile.pin_hash ? '🔒 Has PIN' : '🔓 No PIN'}
+                        {profile.pin_hash ? 'Has PIN' : 'No PIN'}
                       </ThemedText>
                     </View>
                   </View>
@@ -258,7 +259,7 @@ export default function HouseholdSettingsScreen() {
                     onPress={() => handleEditProfile(profile)}
                   >
                     <ThemedText style={styles.editButtonText} className="text-white text-sm font-semibold">
-                      ✏️ Edit
+                      Edit
                     </ThemedText>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -267,7 +268,7 @@ export default function HouseholdSettingsScreen() {
                     onPress={() => handleDeleteProfile(profile)}
                   >
                     <ThemedText style={styles.deleteButtonText} className="text-white text-sm font-semibold">
-                      🗑️ Delete
+                      Delete
                     </ThemedText>
                   </TouchableOpacity>
                 </View>
@@ -279,7 +280,7 @@ export default function HouseholdSettingsScreen() {
         {/* Household Actions */}
         <View style={styles.section} className="mb-8">
           <ThemedText style={styles.sectionTitle} className="text-2xl font-bold text-gray-800 mb-4">
-            ⚙️ Household Settings
+            Household Settings
           </ThemedText>
           
           <TouchableOpacity 
@@ -287,7 +288,7 @@ export default function HouseholdSettingsScreen() {
             className="bg-white p-5 rounded-2xl mb-4 border border-gray-200 shadow-sm active:scale-95 transition-transform"
           >
             <ThemedText style={styles.actionButtonText} className="text-lg font-semibold text-gray-700 text-center">
-              ✏️ Edit Household Name
+              Edit Household Name
             </ThemedText>
           </TouchableOpacity>
           
@@ -296,16 +297,7 @@ export default function HouseholdSettingsScreen() {
             className="bg-white p-5 rounded-2xl mb-4 border border-gray-200 shadow-sm active:scale-95 transition-transform"
           >
             <ThemedText style={styles.actionButtonText} className="text-lg font-semibold text-gray-700 text-center">
-              🔄 Generate New Invite Code
-            </ThemedText>
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.dangerButton]}
-            className="bg-red-50 p-5 rounded-2xl border-2 border-red-300 shadow-sm active:scale-95 transition-transform"
-          >
-            <ThemedText style={[styles.actionButtonText, styles.dangerText]} className="text-lg font-semibold text-red-600 text-center">
-              ⚠️ Delete Household
+              Generate New Invite Code
             </ThemedText>
           </TouchableOpacity>
         </View>
@@ -509,12 +501,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
     textAlign: 'center',
-  },
-  dangerButton: {
-    borderColor: '#FF3B30',
-  },
-  dangerText: {
-    color: '#FF3B30',
   },
   bottomPadding: {
     height: 50,

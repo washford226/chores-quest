@@ -94,24 +94,13 @@ export const XP_PER_CHORE = 10;
 export const XP_PER_LEVEL_BASE = 100;
 
 export const calculateLevel = (totalXP: number): number => {
-  // Simple progression: Level 1-20 = 100 XP each, then scaling
-  if (totalXP < 2000) {
-    return Math.floor(totalXP / XP_PER_LEVEL_BASE) + 1;
-  } else {
-    // After level 20, XP requirements increase
-    const baseXP = 2000;
-    const extraXP = totalXP - baseXP;
-    const extraLevels = Math.floor(extraXP / 150); // 150 XP per level after 20
-    return 20 + extraLevels;
-  }
+  // Constant 100 XP per level across all levels
+  return Math.floor(totalXP / XP_PER_LEVEL_BASE) + 1;
 };
 
 export const getXPForLevel = (level: number): number => {
-  if (level <= 20) {
-    return (level - 1) * XP_PER_LEVEL_BASE;
-  } else {
-    return 2000 + ((level - 20) * 150);
-  }
+  // Constant 100 XP per level: Level 1 = 0 XP, Level 2 = 100 XP, Level 3 = 200 XP, etc.
+  return (level - 1) * XP_PER_LEVEL_BASE;
 };
 
 export const getXPForNextLevel = (level: number): number => {

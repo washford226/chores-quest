@@ -3,7 +3,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { useThemeColor } from '@/hooks/useThemeColor';
 import type { Achievement, AchievementProgress, UserAchievement } from '@/lib/achievements/types';
 import React, { useState } from 'react';
-import { FlatList, ScrollView, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, TouchableOpacity, View } from 'react-native';
 import { AchievementCard } from './AchievementCard';
 
 interface AchievementListProps {
@@ -11,13 +11,23 @@ interface AchievementListProps {
   userAchievements: UserAchievement[];
   progress: AchievementProgress[];
   onAchievementPress?: (achievement: Achievement) => void;
+  headerComponent?: () => React.ReactElement;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  refreshControl?: {
+    tintColor?: string;
+  };
 }
 
 export const AchievementList: React.FC<AchievementListProps> = ({
   achievements,
   userAchievements,
   progress,
-  onAchievementPress
+  onAchievementPress,
+  headerComponent,
+  refreshing,
+  onRefresh,
+  refreshControl
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'unlocked' | 'in_progress' | 'locked'>('all');
@@ -190,8 +200,12 @@ export const AchievementList: React.FC<AchievementListProps> = ({
     }, 0)
   };
   
-  return (
-    <ThemedView style={{ flex: 1 }}>
+  // Create the header component that includes all non-list content
+  const renderListHeader = () => (
+    <View>
+      {/* External header component (from parent) */}
+      {headerComponent && headerComponent()}
+      
       {/* Stats Header */}
       <View style={{
         flexDirection: 'row',
@@ -271,19 +285,33 @@ export const AchievementList: React.FC<AchievementListProps> = ({
           {(['all', 'unlocked', 'in_progress', 'locked'] as const).map(renderFilterButton)}
         </View>
       </View>
-      
-      {/* Achievement List */}
+    </View>
+  );
+
+  return (
+    <ThemedView style={{ flex: 1 }}>
       <FlatList
         data={filteredAchievements}
         renderItem={renderAchievementItem}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: 16 }}
+        ListHeaderComponent={renderListHeader}
+        contentContainerStyle={{ paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing || false}
+              onRefresh={onRefresh}
+              tintColor={refreshControl?.tintColor}
+            />
+          ) : undefined
+        }
         ListEmptyComponent={() => (
           <View style={{
             alignItems: 'center',
             justifyContent: 'center',
-            paddingVertical: 40
+            paddingVertical: 40,
+            paddingHorizontal: 16
           }}>
             <ThemedText style={{
               fontSize: 16,

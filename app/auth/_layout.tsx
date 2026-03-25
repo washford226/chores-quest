@@ -37,13 +37,6 @@ export default function AuthLayout() {
         }} 
       />
       <Stack.Screen 
-        name="join-household" 
-        options={{ 
-          title: "Join Household",
-          headerShown: false 
-        }} 
-      />
-      <Stack.Screen 
         name="add-edit-kid-profile" 
         options={{ 
           title: "Add Kid Profile",

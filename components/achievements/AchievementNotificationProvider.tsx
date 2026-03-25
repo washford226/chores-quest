@@ -1,7 +1,7 @@
 import type { AchievementUnlock } from '@/lib/achievements/types';
 import { useQueryClient } from '@tanstack/react-query';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { AchievementUnlockModal } from './AchievementUnlockModal';
+import React, { createContext, useCallback, useContext, useState } from 'react';
+import { AchievementUnlockBanner } from './AchievementUnlockBanner';
 
 interface AchievementNotificationContextType {
   showUnlocks: (unlocks: AchievementUnlock[]) => void;
@@ -42,20 +42,6 @@ export const AchievementNotificationProvider: React.FC<AchievementNotificationPr
     }, 300);
   }, []);
   
-  const handleMarkNotified = useCallback(async (achievementId: string) => {
-    // Invalidate queries to refresh achievement state
-    queryClient.invalidateQueries({ queryKey: ['achievements'] });
-    queryClient.invalidateQueries({ queryKey: ['user_achievements'] });
-    queryClient.invalidateQueries({ queryKey: ['achievement_stats'] });
-  }, [queryClient]);
-  
-  // Auto-show when unlocks are added
-  useEffect(() => {
-    if (unlocks.length > 0 && !isVisible) {
-      setIsVisible(true);
-    }
-  }, [unlocks.length, isVisible]);
-  
   const contextValue: AchievementNotificationContextType = {
     showUnlocks,
     clearNotifications,
@@ -65,11 +51,10 @@ export const AchievementNotificationProvider: React.FC<AchievementNotificationPr
   return (
     <AchievementNotificationContext.Provider value={contextValue}>
       {children}
-      <AchievementUnlockModal
+      <AchievementUnlockBanner
         unlocks={unlocks}
         visible={isVisible}
-        onClose={handleClose}
-        onMarkNotified={handleMarkNotified}
+        onAnimationComplete={handleClose}
       />
     </AchievementNotificationContext.Provider>
   );

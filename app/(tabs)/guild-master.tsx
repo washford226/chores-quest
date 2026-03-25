@@ -52,6 +52,11 @@ export default function GuildMasterScreen() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedDateString, setSelectedDateString] = useState<string>(new Date().toISOString().split('T')[0]);
 
+  // Collapsible sections state
+  const [isQuestTemplatesExpanded, setIsQuestTemplatesExpanded] = useState<boolean>(false);
+  const [isDailyQuestsExpanded, setIsDailyQuestsExpanded] = useState<boolean>(false);
+  const [isWeeklyQuestsExpanded, setIsWeeklyQuestsExpanded] = useState<boolean>(false);
+
   // Queries for real data
   const { data: householdChores = [], isLoading: choresLoading } = useHouseholdChores(currentHouseholdId);
   
@@ -133,12 +138,11 @@ export default function GuildMasterScreen() {
       const today = new Date().toISOString().split('T')[0];
       
       const { data, error } = await supabase
-        .from('chore_instances')
+        .from('chore_completions')
         .select('id')
         .eq('household_id', currentHouseholdId)
-        .eq('status', 'completed')
-        .gte('updated_at', `${today}T00:00:00.000Z`)
-        .lt('updated_at', `${today}T23:59:59.999Z`);
+        .gte('completed_at', `${today}T00:00:00.000Z`)
+        .lt('completed_at', `${today}T23:59:59.999Z`);
 
       if (error) {
         console.error('Error loading today\'s completions (table may not exist yet):', error);
@@ -267,20 +271,28 @@ export default function GuildMasterScreen() {
           </ThemedText>
         </TouchableOpacity>
 
-        {/* Manage Rewards Button */}
+        {/* Manage Prizes Button */}
         <TouchableOpacity 
           style={styles.createButton}
           className="mx-4 mb-6 p-4 rounded-2xl shadow-md bg-secondary"
-          onPress={() => router.navigate('/(rewards)/manage' as any)}
+          onPress={() => router.navigate('/(rewards)/manage-prizes' as any)}
         >
           <ThemedText style={styles.createButtonText} className="text-white text-center text-lg font-bold">
-            🎁 Manage Rewards
+            🎁 Manage Prizes
           </ThemedText>
         </TouchableOpacity>
 
         {/* Quest Templates */}
         <View style={styles.questsSection} className="mx-4 mb-6">
-          <ThemedText style={styles.sectionTitle} className="text-xl font-bold mb-4">🗡️ Quest Templates</ThemedText>
+          <TouchableOpacity 
+            style={styles.sectionHeader}
+            onPress={() => setIsQuestTemplatesExpanded(!isQuestTemplatesExpanded)}
+          >
+            <ThemedText style={styles.sectionTitle} className="text-xl font-bold">🗡️ Quest Templates</ThemedText>
+            <ThemedText style={styles.expandIcon}>
+              {isQuestTemplatesExpanded ? '▲' : '▼'}
+            </ThemedText>
+          </TouchableOpacity>
           <ThemedText style={styles.sectionSubtitle} className="text-sm text-gray-600 mb-4">
             Master templates for all quests in your guild
           </ThemedText>
@@ -294,53 +306,76 @@ export default function GuildMasterScreen() {
               <ThemedText style={styles.emptyText}>No chores created yet. Create your first chore!</ThemedText>
             </View>
           ) : (
-            householdChores.map((chore: any) => (
-              <View key={chore.id} style={styles.choreCard}>
-                <View style={styles.choreHeader}>
-                  <View style={styles.choreInfo}>
-                    <ThemedText style={styles.choreName}>{chore.title}</ThemedText>
-                    <ThemedText style={styles.choreAssignee}>
-                      Recurrence: {chore.chore_type}
-                    </ThemedText>
+            <>
+              {householdChores.slice(0, isQuestTemplatesExpanded ? householdChores.length : 2).map((chore: any) => (
+                <View key={chore.id} style={styles.choreCard}>
+                  <View style={styles.choreHeader}>
+                    <View style={styles.choreInfo}>
+                      <ThemedText style={styles.choreName}>{chore.title}</ThemedText>
+                      <ThemedText style={styles.choreAssignee}>
+                        Recurrence: {chore.chore_type}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.choreXP}>
+                      <ThemedText style={styles.xpText}>{chore.point_value} Points</ThemedText>
+                    </View>
                   </View>
-                  <View style={styles.choreXP}>
-                    <ThemedText style={styles.xpText}>{chore.point_value} Points</ThemedText>
+                  
+                  {chore.description && (
+                    <ThemedText style={styles.choreDesc}>{chore.description}</ThemedText>
+                  )}
+                  
+                  <View style={styles.choreFooter}>
+                    <View style={styles.choreStats}>
+                      <ThemedText style={styles.choreFreq}>
+                        📅 {chore.chore_type.charAt(0).toUpperCase() + chore.chore_type.slice(1)}
+                      </ThemedText>
+                      <ThemedText style={styles.choreLastDone}>
+                        Created: {new Date(chore.created_at).toLocaleDateString()}
+                      </ThemedText>
+                    </View>
+                    <TouchableOpacity 
+                      style={[
+                        styles.deleteButton,
+                        deleteChoreMutation.isPending && styles.deleteButtonDisabled
+                      ]}
+                      onPress={() => handleDeleteChore(chore.id, chore.title)}
+                      disabled={deleteChoreMutation.isPending}
+                    >
+                      <ThemedText style={styles.deleteButtonText}>
+                        {deleteChoreMutation.isPending ? '⏳' : '🗑️'}
+                      </ThemedText>
+                    </TouchableOpacity>
                   </View>
                 </View>
-                
-                {chore.description && (
-                  <ThemedText style={styles.choreDesc}>{chore.description}</ThemedText>
-                )}
-                
-                <View style={styles.choreFooter}>
-                  <View style={styles.choreStats}>
-                    <ThemedText style={styles.choreFreq}>
-                      📅 {chore.chore_type.charAt(0).toUpperCase() + chore.chore_type.slice(1)}
-                    </ThemedText>
-                    <ThemedText style={styles.choreLastDone}>
-                      Created: {new Date(chore.created_at).toLocaleDateString()}
-                    </ThemedText>
-                  </View>
-                  <TouchableOpacity 
-                    style={[
-                      styles.deleteButton,
-                      deleteChoreMutation.isPending && styles.deleteButtonDisabled
-                    ]}
-                    onPress={() => handleDeleteChore(chore.id, chore.title)}
-                    disabled={deleteChoreMutation.isPending}
-                  >
-                    <ThemedText style={styles.deleteButtonText}>
-                      {deleteChoreMutation.isPending ? '⏳' : '🗑️'}
-                    </ThemedText>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))
+              ))}
+              {householdChores.length > 2 && (
+                <TouchableOpacity 
+                  style={styles.showMoreButton}
+                  onPress={() => setIsQuestTemplatesExpanded(!isQuestTemplatesExpanded)}
+                >
+                  <ThemedText style={styles.showMoreText}>
+                    {isQuestTemplatesExpanded 
+                      ? `Show Less (${householdChores.length - 2} hidden)` 
+                      : `Show All ${householdChores.length} Templates (${householdChores.length - 2} more)`
+                    }
+                  </ThemedText>
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
         {/* Daily Chore Instances */}
         <View style={styles.questsSection}>
-          <ThemedText style={styles.sectionTitle}>📅 Daily Quest Assignments</ThemedText>
+          <TouchableOpacity 
+            style={styles.sectionHeader}
+            onPress={() => setIsDailyQuestsExpanded(!isDailyQuestsExpanded)}
+          >
+            <ThemedText style={styles.sectionTitle}>📅 Daily Quest Assignments</ThemedText>
+            <ThemedText style={styles.expandIcon}>
+              {isDailyQuestsExpanded ? '▲' : '▼'}
+            </ThemedText>
+          </TouchableOpacity>
           
           {/* Day Navigation */}
           <View style={styles.dayNavigation}>
@@ -396,89 +431,8 @@ export default function GuildMasterScreen() {
               <ThemedText style={styles.emptyText}>No chores assigned for this day.</ThemedText>
             </View>
           ) : (
-            selectedDateChores.map((instance: any) => (
-              <View key={instance.id} style={styles.choreInstanceCard}>
-                <View style={styles.choreHeader}>
-                  <View style={styles.choreInfo}>
-                    <View style={styles.choreNameRow}>
-                      <ThemedText style={styles.choreName}>
-                        {instance.chores?.title || 'Untitled Chore'}
-                      </ThemedText>
-                      <View style={[
-                        styles.statusBadge,
-                        instance.status === 'completed' ? styles.statusCompleted :
-                        instance.status === 'pending' ? styles.statusPending :
-                        styles.statusOverdue
-                      ]}>
-                        <ThemedText style={
-                          instance.status === 'pending' ? styles.statusTextPending :
-                          instance.status === 'completed' ? styles.statusTextCompleted :
-                          styles.statusText
-                        }>
-                          {instance.status.charAt(0).toUpperCase() + instance.status.slice(1)}
-                        </ThemedText>
-                      </View>
-                    </View>
-                    
-                    <View style={styles.assignmentInfo}>
-                      <ThemedText style={styles.assigneeText}>
-                        👤 Assigned to: {instance.assigned_to_profile?.display_name || 'Unknown'}
-                      </ThemedText>
-                      {instance.status === 'completed' && instance.completed_by_profile && (
-                        <ThemedText style={styles.completedByText}>
-                          ✅ Completed by: {instance.completed_by_profile.display_name}
-                        </ThemedText>
-                      )}
-                    </View>
-
-                    {instance.chores?.description && (
-                      <ThemedText style={styles.choreDescription}>
-                        {instance.chores.description}
-                      </ThemedText>
-                    )}
-                    
-                    <View style={styles.choreDetails}>
-                      <ThemedText style={styles.choreType}>
-                        📅 Daily (Due: {new Date(instance.due_date).toLocaleDateString()})
-                      </ThemedText>
-                      {instance.chores?.assignment_strategy === 'all' && (
-                        <ThemedText style={styles.groupIndicator}>
-                          👥 Group Chore
-                        </ThemedText>
-                      )}
-                      <ThemedText style={styles.chorePoints}>
-                        ⭐ {instance.chores?.point_value || 0} points
-                      </ThemedText>
-                      <ThemedText style={styles.choreDifficulty}>
-                        Difficulty: {renderDifficultyStars(instance.chores?.difficulty)}
-                      </ThemedText>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            ))
-          )}
-        </View>
-
-        {/* Weekly Quest Assignments */}
-        <View style={styles.questsSection}>
-          <ThemedText style={styles.sectionTitle}>🗓️ Weekly Quest Assignments</ThemedText>
-          <ThemedText style={styles.sectionSubtitle}>
-            Weekly quests that span the entire week
-          </ThemedText>
-          
-          {allWeekInstancesLoading ? (
-            <View style={styles.loadingContainer}>
-              <ThemedText style={styles.loadingText}>Loading weekly assignments...</ThemedText>
-            </View>
-          ) : allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length === 0 ? (
-            <View style={styles.emptyState}>
-              <ThemedText style={styles.emptyText}>No weekly quests assigned for this week.</ThemedText>
-            </View>
-          ) : (
-            allWeekChoreInstances
-              .filter((instance: any) => instance.chores?.chore_type === 'weekly')
-              .map((instance: any) => (
+            <>
+              {selectedDateChores.slice(0, isDailyQuestsExpanded ? selectedDateChores.length : 2).map((instance: any) => (
                 <View key={instance.id} style={styles.choreInstanceCard}>
                   <View style={styles.choreHeader}>
                     <View style={styles.choreInfo}>
@@ -521,7 +475,7 @@ export default function GuildMasterScreen() {
                       
                       <View style={styles.choreDetails}>
                         <ThemedText style={styles.choreType}>
-                          📅 Weekly (Due: {new Date(instance.due_date).toLocaleDateString()})
+                          📅 Daily (Due: {new Date(instance.due_date).toLocaleDateString()})
                         </ThemedText>
                         {instance.chores?.assignment_strategy === 'all' && (
                           <ThemedText style={styles.groupIndicator}>
@@ -538,7 +492,128 @@ export default function GuildMasterScreen() {
                     </View>
                   </View>
                 </View>
-              ))
+              ))}
+              {selectedDateChores.length > 2 && (
+                <TouchableOpacity 
+                  style={styles.showMoreButton}
+                  onPress={() => setIsDailyQuestsExpanded(!isDailyQuestsExpanded)}
+                >
+                  <ThemedText style={styles.showMoreText}>
+                    {isDailyQuestsExpanded 
+                      ? `Show Less (${selectedDateChores.length - 2} hidden)` 
+                      : `Show All ${selectedDateChores.length} Daily Quests (${selectedDateChores.length - 2} more)`
+                    }
+                  </ThemedText>
+                </TouchableOpacity>
+              )}
+            </>
+          )}
+        </View>
+
+        {/* Weekly Quest Assignments */}
+        <View style={styles.questsSection}>
+          <TouchableOpacity 
+            style={styles.sectionHeader}
+            onPress={() => setIsWeeklyQuestsExpanded(!isWeeklyQuestsExpanded)}
+          >
+            <ThemedText style={styles.sectionTitle}>🗓️ Weekly Quest Assignments</ThemedText>
+            <ThemedText style={styles.expandIcon}>
+              {isWeeklyQuestsExpanded ? '▲' : '▼'}
+            </ThemedText>
+          </TouchableOpacity>
+          <ThemedText style={styles.sectionSubtitle}>
+            Weekly quests that span the entire week
+          </ThemedText>
+          
+          {allWeekInstancesLoading ? (
+            <View style={styles.loadingContainer}>
+              <ThemedText style={styles.loadingText}>Loading weekly assignments...</ThemedText>
+            </View>
+          ) : allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length === 0 ? (
+            <View style={styles.emptyState}>
+              <ThemedText style={styles.emptyText}>No weekly quests assigned for this week.</ThemedText>
+            </View>
+          ) : (
+            <>
+              {allWeekChoreInstances
+                .filter((instance: any) => instance.chores?.chore_type === 'weekly')
+                .slice(0, isWeeklyQuestsExpanded ? 
+                  allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length : 2)
+                .map((instance: any) => (
+                  <View key={instance.id} style={styles.choreInstanceCard}>
+                    <View style={styles.choreHeader}>
+                      <View style={styles.choreInfo}>
+                        <View style={styles.choreNameRow}>
+                          <ThemedText style={styles.choreName}>
+                            {instance.chores?.title || 'Untitled Chore'}
+                          </ThemedText>
+                          <View style={[
+                            styles.statusBadge,
+                            instance.status === 'completed' ? styles.statusCompleted :
+                            instance.status === 'pending' ? styles.statusPending :
+                            styles.statusOverdue
+                          ]}>
+                            <ThemedText style={
+                              instance.status === 'pending' ? styles.statusTextPending :
+                              instance.status === 'completed' ? styles.statusTextCompleted :
+                              styles.statusText
+                            }>
+                              {instance.status.charAt(0).toUpperCase() + instance.status.slice(1)}
+                            </ThemedText>
+                          </View>
+                        </View>
+                        
+                        <View style={styles.assignmentInfo}>
+                          <ThemedText style={styles.assigneeText}>
+                            👤 Assigned to: {instance.assigned_to_profile?.display_name || 'Unknown'}
+                          </ThemedText>
+                          {instance.status === 'completed' && instance.completed_by_profile && (
+                            <ThemedText style={styles.completedByText}>
+                              ✅ Completed by: {instance.completed_by_profile.display_name}
+                            </ThemedText>
+                          )}
+                        </View>
+
+                        {instance.chores?.description && (
+                          <ThemedText style={styles.choreDescription}>
+                            {instance.chores.description}
+                          </ThemedText>
+                        )}
+                        
+                        <View style={styles.choreDetails}>
+                          <ThemedText style={styles.choreType}>
+                            📅 Weekly (Due: {new Date(instance.due_date).toLocaleDateString()})
+                          </ThemedText>
+                          {instance.chores?.assignment_strategy === 'all' && (
+                            <ThemedText style={styles.groupIndicator}>
+                              👥 Group Chore
+                            </ThemedText>
+                          )}
+                          <ThemedText style={styles.chorePoints}>
+                            ⭐ {instance.chores?.point_value || 0} points
+                          </ThemedText>
+                          <ThemedText style={styles.choreDifficulty}>
+                            Difficulty: {renderDifficultyStars(instance.chores?.difficulty)}
+                          </ThemedText>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+              {allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length > 2 && (
+                <TouchableOpacity 
+                  style={styles.showMoreButton}
+                  onPress={() => setIsWeeklyQuestsExpanded(!isWeeklyQuestsExpanded)}
+                >
+                  <ThemedText style={styles.showMoreText}>
+                    {isWeeklyQuestsExpanded 
+                      ? `Show Less (${allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length - 2} hidden)` 
+                      : `Show All ${allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length} Weekly Quests (${allWeekChoreInstances.filter((instance: any) => instance.chores?.chore_type === 'weekly').length - 2} more)`
+                    }
+                  </ThemedText>
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
 
@@ -766,6 +841,31 @@ const createStyles = (colors: {
     fontWeight: '600',
     color: colors.textColor,
     marginBottom: 16,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  expandIcon: {
+    fontSize: 18,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  showMoreButton: {
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.borderColor,
+  },
+  showMoreText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    fontWeight: '600',
   },
   choreCard: {
     backgroundColor: colors.backgroundCard,

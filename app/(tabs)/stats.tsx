@@ -1,5 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedBackground } from '@/components/ThemedBackground';
@@ -64,28 +66,25 @@ export default function StatsScreen() {
 
       // Today's completions
       const { data: todayData, error: todayError } = await supabase
-        .from('chore_instances')
+        .from('chore_completions')
         .select('id')
-        .eq('assigned_to', activeProfile.id)
-        .eq('status', 'completed')
-        .gte('updated_at', `${today}T00:00:00.000Z`)
-        .lt('updated_at', `${today}T23:59:59.999Z`);
+        .eq('user_id', activeProfile.id)
+        .gte('completed_at', `${today}T00:00:00.000Z`)
+        .lt('completed_at', `${today}T23:59:59.999Z`);
 
       // This week's completions
       const { data: weekData, error: weekError } = await supabase
-        .from('chore_instances')
+        .from('chore_completions')
         .select('id')
-        .eq('assigned_to', activeProfile.id)
-        .eq('status', 'completed')
-        .gte('updated_at', `${weekStartStr}T00:00:00.000Z`);
+        .eq('user_id', activeProfile.id)
+        .gte('completed_at', `${weekStartStr}T00:00:00.000Z`);
 
       // This month's completions
       const { data: monthData, error: monthError } = await supabase
-        .from('chore_instances')
+        .from('chore_completions')
         .select('id')
-        .eq('assigned_to', activeProfile.id)
-        .eq('status', 'completed')
-        .gte('updated_at', `${monthStartStr}T00:00:00.000Z`);
+        .eq('user_id', activeProfile.id)
+        .gte('completed_at', `${monthStartStr}T00:00:00.000Z`);
 
       if (todayError || weekError || monthError) {
         console.error('Error loading completion stats:', { todayError, weekError, monthError });
@@ -139,12 +138,12 @@ export default function StatsScreen() {
           </ThemedText>
         </View>
 
-        {/* XP Card */}
+        {/* Level Card */}
         <ThemedView style={styles.xpCard} themeColor="backgroundCard" className="mx-1 mb-8 p-5 rounded-2xl shadow-lg">
           <View style={styles.xpHeader} className="flex-row justify-between items-center mb-4">
-            <ThemedText type="secondary" className="text-base">Total Experience</ThemedText>
+            <ThemedText type="secondary" className="text-base">Current Level</ThemedText>
             <ThemedText style={[styles.xpValue, { color: xpGoldColor }]} className="text-2xl font-bold">
-              {stats.totalXP.toLocaleString()} XP
+              Level {stats.currentLevel}
             </ThemedText>
           </View>
           <View style={styles.xpBar} className="h-3 rounded-full mb-3 overflow-hidden">
@@ -185,16 +184,70 @@ export default function StatsScreen() {
           </View>
         </View>
 
-        {/* Achievement Section - Coming Soon */}
+        {/* Achievement Section - Clickable */}
         <View style={styles.achievementSection} className="mb-8">
-          <ThemedText style={styles.sectionTitle} className="text-xl font-semibold mb-4">Achievements</ThemedText>
-          
-          <View style={styles.emptyState} className="items-center py-8 px-6 bg-card rounded-2xl shadow-sm">
-            <ThemedText style={styles.emptyStateEmoji} className="text-5xl mb-3">🏅</ThemedText>
-            <ThemedText style={styles.emptyStateText} className="text-base text-center opacity-70">
-              Complete quests to unlock achievements!
-            </ThemedText>
+          <View style={styles.sectionHeaderRow}>
+            <ThemedText style={styles.sectionTitle} className="text-xl font-semibold">Latest Achievements</ThemedText>
+            <TouchableOpacity 
+              onPress={() => router.push('/(tabs)/achievements')}
+              style={styles.viewAllButton}
+            >
+              <ThemedText style={styles.viewAllText}>View All</ThemedText>
+              <Ionicons name="chevron-forward" size={16} color={primaryColor} />
+            </TouchableOpacity>
           </View>
+          
+          {/* Show 2 Recent Achievements */}
+          <View style={styles.achievementsList}>
+            <TouchableOpacity 
+              style={[styles.achievementCard, { backgroundColor: backgroundCard }]}
+              onPress={() => router.push('/(tabs)/achievements')}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.achievementIcon, { backgroundColor: '#4CAF50' + '20' }]}>
+                <ThemedText style={styles.achievementEmoji}>🎯</ThemedText>
+              </View>
+              <View style={styles.achievementInfo}>
+                <ThemedText style={[styles.achievementName, { color: textColor }]}>First Steps</ThemedText>
+                <ThemedText style={[styles.achievementDesc, { color: textSecondary }]}>Complete your very first chore</ThemedText>
+                <View style={styles.achievementMeta}>
+                  <ThemedText style={[styles.achievementPoints, { color: successColor }]}>10 pts</ThemedText>
+                  <ThemedText style={[styles.achievementRarity, { color: textMuted }]}>• Common</ThemedText>
+                </View>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[styles.achievementCard, { backgroundColor: backgroundCard }]}
+              onPress={() => router.push('/(tabs)/achievements')}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.achievementIcon, { backgroundColor: '#2196F3' + '20' }]}>
+                <ThemedText style={styles.achievementEmoji}>⬆️</ThemedText>
+              </View>
+              <View style={styles.achievementInfo}>
+                <ThemedText style={[styles.achievementName, { color: textColor }]}>Level Up!</ThemedText>
+                <ThemedText style={[styles.achievementDesc, { color: textSecondary }]}>Reach level 2</ThemedText>
+                <View style={styles.achievementMeta}>
+                  <ThemedText style={[styles.achievementPoints, { color: successColor }]}>20 pts</ThemedText>
+                  <ThemedText style={[styles.achievementRarity, { color: textMuted }]}>• Common</ThemedText>
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity 
+            style={styles.viewAllAchievementsButton}
+            onPress={() => router.push('/(tabs)/achievements')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.tapHint}>
+              <Ionicons name="trophy" size={16} color={primaryColor} style={{ marginRight: 6 }} />
+              <ThemedText style={[styles.tapHintText, { color: primaryColor }]}>
+                View all achievements
+              </ThemedText>
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* Monthly Summary */}
@@ -212,8 +265,8 @@ export default function StatsScreen() {
           </View>
           
           <View style={styles.summaryRow} className="flex-row justify-between items-center py-3">
-            <ThemedText style={styles.summaryLabel} className="text-base flex-1">Total XP:</ThemedText>
-            <ThemedText style={styles.summaryValue} className="text-base font-semibold">{stats.totalXP} XP</ThemedText>
+            <ThemedText style={styles.summaryLabel} className="text-base flex-1">Current Level:</ThemedText>
+            <ThemedText style={styles.summaryValue} className="text-base font-semibold">Level {stats.currentLevel}</ThemedText>
           </View>
         </View>
         </ScrollView>
@@ -440,5 +493,58 @@ const createStyles = (colors: {
     fontSize: 16,
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  viewAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: colors.primaryColor + '10',
+  },
+  viewAllText: {
+    fontSize: 14,
+    color: colors.primaryColor,
+    fontWeight: '500',
+    marginRight: 4,
+  },
+  achievementClickable: {
+    // No additional styles needed, just for touch handling
+  },
+  tapHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  tapHintText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  achievementsList: {
+    gap: 12,
+  },
+  achievementMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  achievementPoints: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  achievementRarity: {
+    fontSize: 12,
+    marginLeft: 4,
+  },
+  viewAllAchievementsButton: {
+    alignItems: 'center',
+    marginTop: 16,
+    paddingVertical: 8,
   },
 });

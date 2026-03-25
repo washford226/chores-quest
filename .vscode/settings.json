@@ -8,5 +8,8 @@
   "react-native-tools.showUserTips": false,
   "react-native-tools.packager.port": 8081,
   "react-native.packager.port": 8081,
-  "react-native.expo.packager.port": 8081
+  "react-native.expo.packager.port": 8081,
+  "typescript.preferences.includePackageJsonAutoImports": "auto",
+  "typescript.suggest.autoImports": true,
+  "typescript.updateImportsOnFileMove.enabled": "always"
 }

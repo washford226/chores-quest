@@ -31,36 +31,14 @@ export interface Profile {
   household_id: string;
   auth_user_id?: string; // Only set for parents (links to Supabase auth)
   display_name: string;
-  avatar_emoji?: string; // Fun emoji avatars for kids
-  avatar_url?: string;
+  avatar_id?: string; // Avatar ID from AVATAR_OPTIONS
+  avatar_emoji?: string; // Legacy field - remove after migration
   profile_type: 'parent' | 'kid';
   role: 'admin' | 'member'; // admin = household creator, member = regular
   pin_hash?: string; // Optional PIN hash for profile
   total_xp: number;
-  current_level: number;
   created_at: string;
   updated_at: string;
-}
-
-export interface DeviceSession {
-  id: string;
-  household_id: string;
-  device_name?: string; // "Tommy's iPad", "Kitchen Tablet", etc.
-  platform?: string; // 'ios', 'android', 'web'
-  last_active: string;
-  created_at: string;
-}
-
-export interface HouseholdInvite {
-  id: string;
-  household_id: string;
-  invite_code: string;
-  invite_type: 'device' | 'email'; // device = join code, email = parent invite
-  created_by: string; // Profile ID who created invite
-  used_by_device?: string;
-  expires_at: string;
-  used_at?: string;
-  created_at: string;
 }
 
 export interface Chore {
@@ -88,21 +66,21 @@ export interface Chore {
   smart_assignment_weight?: number; // Algorithm weight for smart assignment (1-10): Lower = lighter workload impact
 }
 
-export interface Reward {
+export interface Prize {
   id: string;
   household_id: string;
   title: string;
   description?: string;
-  // Reward type and requirements
-  reward_type: 'points' | 'completion';
+  // Prize type and requirements
+  prize_type: 'points' | 'completion';
   points_required?: number;
   completion_period?: 'week' | 'month' | 'custom';
   completion_custom_days?: number;
   // Target and scope
   target_scope: 'individual' | 'group';
-  // Reward details
-  reward_value?: number;
-  reward_category: 'privilege' | 'monetary' | 'activity' | 'item' | 'other';
+  // Prize details
+  prize_value?: number;
+  prize_category: 'privilege' | 'monetary' | 'activity' | 'item' | 'other';
   // Availability
   active: boolean;
   max_redemptions_per_period?: number;
@@ -116,9 +94,9 @@ export interface Reward {
   updated_at: string;
 }
 
-export interface RewardRedemption {
+export interface PrizeRedemption {
   id: string;
-  reward_id: string;
+  prize_id: string;
   household_id: string;
   redeemed_by: string;
   // Redemption details
@@ -140,6 +118,22 @@ export interface RewardRedemption {
   updated_at: string;
 }
 
+export interface PrizeProgress {
+  id: string;
+  prize_id: string;
+  household_id: string;
+  profile_id?: string; // NULL for group prizes, specific profile for individual prizes
+  points_accumulated: number;
+  completion_period_start?: string; // For time-based prizes (e.g., this week)
+  completion_period_end?: string;
+  chores_completed_this_period: number;
+  total_chores_assigned_this_period: number;
+  is_completed: boolean;
+  completed_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ChoreInstance {
   id: string;
   chore_id: string;
@@ -154,6 +148,23 @@ export interface ChoreInstance {
   week_identifier?: string; // e.g., "2025-W40"
   generation_batch_id?: string;
   assignment_group?: string[]; // For group assignments
+}
+
+export interface ChoreCompletion {
+  id: string;
+  user_id: string;
+  chore_id: string;
+  chore_instance_id?: string;
+  household_id: string;
+  points_earned: number;
+  completed_at: string;
+  chore_title?: string;
+  chore_difficulty?: number;
+  assignment_strategy?: string;
+  notes?: string;
+  photo_url?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface QuestGenerationLog {
@@ -206,11 +217,27 @@ export interface UserUnlock {
   unlocked_at: string;
 }
 
-export interface ProfileSettings {
+// Reward Pool System Types (Random Milestone Rewards)
+export type RewardUnlockType = 'avatar' | 'theme';
+
+export interface RewardPoolItem {
   id: string;
-  profile_id: string; // Changed from user_id to profile_id
-  active_background?: string;
-  active_icon?: string;
-  notification_settings: Record<string, any>;
+  reward_type: RewardUnlockType;
+  reward_id: string; // ID of the specific avatar/theme
+  name: string;
+  description?: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  is_active: boolean;
   created_at: string;
 }
+
+export interface UserRewardUnlock {
+  id: string;
+  profile_id: string;
+  reward_pool_id: string;
+  unlocked_at_level: number;
+  unlocked_at: string;
+}
+
+// Milestone levels are determined programmatically (level % 5 === 0)
+// This allows infinite scaling without database limitations

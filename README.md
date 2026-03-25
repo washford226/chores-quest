@@ -1,115 +1,126 @@
-# ChoresQuest 🏠⚔️
+# ChoresQuest
 
-A gamified household chore management app built with React Native, Expo, and Supabase. Turn boring chores into an epic family adventure!
+A gamified household chore management app built with React Native, Expo, and Supabase — and a practical showcase of my Software QA skills, especially around testing modern mobile apps, APIs, and data-heavy workflows.
 
-## Features ✨
+## About Me (QA Focus)
 
-- **Family-Friendly**: Parents and kids each have their own profiles
-- **RPG Progression**: Earn XP, level up, unlock cosmetics
-- **Smart Chore Distribution**: Automatic fair distribution based on chore weights
-- **Household-Based Subscriptions**: One premium subscription covers the whole family
-- **Photo Verification**: Kids can submit photos of completed chores
-- **Parent Approval System**: Parents approve chores and award XP
-- **Reward System**: Parents can set up custom rewards that kids can redeem with points
+I'm a Software QA Engineer focusing on:
 
-## Tech Stack 🛠️
+- Functional and exploratory testing of mobile and web apps  
+- Test design (boundary, equivalence partitioning, risk-based testing)  
+- API testing (REST/JSON, authentication flows, error handling)  
+- Data validation against SQL-backed schemas  
+- Creating clear bug reports and collaborating with devs to ship quality features  
 
-- **Frontend**: React Native with Expo
-- **Backend**: Supabase (Database, Auth, Real-time, Storage)
-- **State Management**: Zustand + React Query
-- **Payments**: RevenueCat (iOS & Android in-app purchases)
-- **Storage**: MMKV for fast local storage
+This project is one of my primary portfolio apps for demonstrating how I think about quality in a real product.
 
-## Quick Start 🚀
+---
 
-### 1. Prerequisites
+## What This App Does
 
-- Node.js 18+ 
-- Expo CLI (`npm install -g @expo/cli`)
-- iOS Simulator (Mac) or Android Studio
-- Supabase account
+ChoresQuest turns family chores into a lightweight RPG:
 
-### 2. Install Dependencies
+- **Parent & Kid Profiles**: Separate flows, permissions, and PIN-protected parent actions  
+- **Households**: Each family is a household with its own members, chores, and rewards  
+- **Quests (Chores)**: Recurring and one-off chores with difficulty and point values  
+- **Rewards / Prizes**: Kids can earn and redeem prizes based on points or completion streaks  
+- **Progress Tracking**: XP, streaks, and prize progress per profile  
+
+Tech stack:
+
+- **Frontend**: React Native + Expo Router  
+- **Backend**: Supabase (Postgres, Auth, Storage)  
+- **State**: Zustand + React Query  
+- **Platform**: iOS / Android (via Expo)
+
+---
+
+## QA & Testing Highlights
+
+Here are some of the concrete QA areas I’ve focused on in this project:
+
+### 1. Authentication & Profiles
+
+- Scenarios:
+  - Parent sign-up, household creation, and PIN setup  
+  - Parent sign-in and profile selection  
+  - Kid profile creation, editing, and protection rules  
+- What I test:
+  - Input validation (email, password rules, PIN format)  
+  - Error messaging from Supabase auth (invalid credentials, duplicates)  
+  - Navigation correctness (e.g., redirecting to correct tabs/profile selector)
+
+### 2. Prize / Reward System
+
+- Schema: `prizes`, `prize_progress`, `prize_redemptions`, `profiles`, `households` (see `tables.md`)
+- Scenarios:
+  - Create a prize that targets one or multiple kids (`eligible_user_ids` array)  
+  - Points-based vs completion-based prizes  
+  - Cooldowns, max redemptions per period, age-based constraints  
+- What I test:
+  - UI validation (required fields, invalid values)  
+  - Server-side validation via Postgres constraints (e.g., `prizes_points_logic`, `prizes_target_scope_check`)  
+  - Data integrity when multiple children are eligible for the same prize  
+
+### 3. Chores / Quests
+
+- Scenarios:
+  - Creating chores with different recurrence types: once, daily, weekly, monthly  
+  - Assigning chores to one member, multiple members, or smart assignment strategies  
+  - Generating chore instances and verifying due dates and statuses  
+- What I test:
+  - Correct instance generation (dates, frequency, assignment)  
+  - Status transitions (`pending` → `completed` / `overdue` / `skipped`)  
+  - Point attribution in `chore_completions` and related aggregates  
+
+### 4. Database & API Validation
+
+Using the schema in `tables.md` as a spec:
+
+- Verify:
+  - Constraints (CHECK, FK, NOT NULL, enums) behave as expected under edge cases  
+  - Inserts/updates from the app respect data rules (e.g., completion periods, age logic)  
+  - Relationships between `profiles`, `households`, `chores`, `prizes`, and progress tables  
+- Tools:
+  - Supabase SQL editor  
+  - API logs and network inspector in the Expo dev tools  
+
+---
+
+## Example Test Ideas
+
+A few example test scenarios I design for this app:
+
+- **Prize creation with multiple kids**
+  - Given 3 kid profiles and 1 parent profile in a household  
+  - When a parent creates a prize and selects 2 kids  
+  - Then `eligible_user_ids` should contain exactly those 2 kid profile IDs, and the parent ID should never appear.
+
+- **Completion-based prize validation**
+  - Given a prize with `prize_type = 'completion'` and `completion_period = 'custom'`  
+  - When `completion_custom_days` is missing or ≤ 0  
+  - Then creation/update should be rejected by both the UI and DB constraint.
+
+- **Parent PIN protection**
+  - When entering an incorrect parent PIN  
+  - Then access to parent-only sections (e.g., household settings, prize management) remains blocked, with clear error messaging and no state leaks.
+
+If you’d like, I can also share a separate document or repo with formal test cases / checklists built from this app.
+
+---
+
+## Running the App Locally
+
+Prerequisites:
+
+- Node.js 18+  
+- Expo CLI: `npm install -g @expo/cli`  
+- Supabase project (free tier is fine)
+
+Install and run:
 
 ```bash
 npm install
-```
 
-### 3. Set Up Supabase
-
-1. Create a new Supabase project at [supabase.com](https://supabase.com)
-2. Run the SQL schema from `supabase-schema.sql` in your Supabase SQL editor
-3. Get your project URL and anon key from Settings > API
-4. Copy `.env.example` to `.env` and fill in your Supabase credentials:
-
-```bash
-EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
-```
-
-### 4. Run the App
-
-```bash
-# Start the development server
+# Start dev server
 npx expo start
-
-# Run on iOS simulator
-npx expo start --ios
-
-# Run on Android emulator
-npx expo start --android
-```
-
-## Project Structure 📁
-
-```
-├── app/                    # Expo Router app directory
-│   ├── (tabs)/            # Tab navigation
-│   └── auth/              # Authentication screens
-├── lib/                   # Core utilities
-│   ├── supabase.ts        # Supabase client & types
-│   ├── store.ts           # Zustand state management
-│   └── queries.ts         # React Query hooks
-├── components/            # Reusable UI components
-└── assets/               # Images, fonts, etc.
-```
-
-## Database Schema Overview 📊
-
-- **profiles**: User profiles (parents and kids)
-- **households**: Family groups with premium status
-- **household_members**: Links profiles to households with roles
-- **chores**: Chore definitions with weight and cadence
-- **chore_assignments**: Daily/weekly chore assignments
-- **chore_completions**: Submitted chores with photos/notes
-- **xp_ledger**: XP transaction history
-- **cosmetics & unlocks**: RPG progression rewards
-- **rewards & redemptions**: Parent-configured rewards system
-
-## Next Steps 🎯
-
-1. **Set up Supabase** - Run the schema and configure your environment
-2. **Test Authentication** - Sign up and create profiles
-3. **Create a Household** - Set up your first family group
-4. **Add Some Chores** - Define chores with weights and schedules
-5. **Set up RevenueCat** - Configure in-app purchases for premium features
-6. **Deploy** - Use EAS Build for iOS/Android app stores
-
-## Business Model 💰
-
-- **Free**: Anyone can create an account and join households
-- **Premium**: $X/month per household unlocks:
-  - Unlimited chores and family members
-  - Advanced chore distribution algorithms
-  - Premium cosmetics and themes
-  - Push notifications and reminders
-  - Photo storage for chore verification
-  - Custom reward creation
-
-## Contributing 🤝
-
-This is a personal project, but feedback and suggestions are welcome! Feel free to open issues or submit pull requests.
-
-## License 📄
-
-MIT License - see LICENSE file for details.

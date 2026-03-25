@@ -1,11 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
+import { AVATAR_OPTIONS, getDefaultAvatar } from '../../constants/Avatars';
 import { supabase } from '../../lib/supabase';
-
-const AVATAR_OPTIONS = ['👦', '👧', '🧒', '🦸‍♂️', '🦸‍♀️', '🧙‍♂️', '🧙‍♀️', '🦄', '🐻', '🦊', '🐼', '🦁'];
 
 interface RouteParams {
   householdId?: string;
@@ -18,7 +17,7 @@ export default function AddEditKidProfileScreen() {
   
   const [formData, setFormData] = useState({
     displayName: '',
-    avatar: '',
+    avatar: getDefaultAvatar().id,
     pin: '',
     pinConfirm: '',
   });
@@ -67,7 +66,7 @@ export default function AddEditKidProfileScreen() {
           .from('profiles')
           .update({
             display_name: formData.displayName.trim(),
-            avatar_emoji: formData.avatar,
+            avatar_id: formData.avatar,
             pin_hash: formData.pin ? `simple:${formData.pin}` : null, // TODO: Proper hashing
             updated_at: new Date().toISOString(),
           })
@@ -80,15 +79,17 @@ export default function AddEditKidProfileScreen() {
         ]);
       } else {
         // Create new kid profile
-        const { error } = await supabase
+        const { data: newProfile, error } = await supabase
           .from('profiles')
           .insert({
             household_id: params.householdId,
             display_name: formData.displayName.trim(),
-            avatar_emoji: formData.avatar,
+            avatar_id: formData.avatar,
             profile_type: 'kid',
             pin_hash: formData.pin ? `simple:${formData.pin}` : null, // TODO: Proper hashing
-          });
+          })
+          .select()
+          .single();
 
         if (error) throw error;
 
@@ -113,7 +114,7 @@ export default function AddEditKidProfileScreen() {
         <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} className="flex-1">
           <ThemedView style={styles.form} className="bg-white rounded-3xl shadow-2xl border border-gray-100">
             <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
-              {isEditing ? '✏️ Edit Profile' : '👨‍👩‍👧‍👦 Create Kid Profile'}
+              {isEditing ? 'Edit Profile' : 'Create Kid Profile'}
             </ThemedText>
             <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
               {isEditing ? 'Update profile information' : 'Add a new family member to your household'}
@@ -122,7 +123,7 @@ export default function AddEditKidProfileScreen() {
             {/* Name Input */}
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                👤 Name
+                Name
               </ThemedText>
               <TextInput
                 style={styles.textInput}
@@ -138,26 +139,28 @@ export default function AddEditKidProfileScreen() {
             {/* Avatar Selection */}
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                🎭 Choose an Avatar
+                Choose an Avatar
               </ThemedText>
               <View style={styles.avatarGrid} className="flex-row flex-wrap justify-between">
-                {AVATAR_OPTIONS.map((avatar, index) => (
+                {AVATAR_OPTIONS.map((avatar) => (
                   <TouchableOpacity
-                    key={index}
+                    key={avatar.id}
                     style={[
                       styles.avatarOption,
-                      formData.avatar === avatar && styles.avatarSelected
+                      formData.avatar === avatar.id && styles.avatarSelected
                     ]}
                     className={`w-[23%] aspect-square rounded-2xl justify-center items-center mb-3 border-3 transition-all ${
-                      formData.avatar === avatar 
+                      formData.avatar === avatar.id 
                         ? 'border-blue-400 bg-blue-50 shadow-lg transform scale-105' 
                         : 'border-gray-200 bg-gray-50 hover:bg-gray-100'
                     }`}
-                    onPress={() => handleAvatarSelect(avatar)}
+                    onPress={() => handleAvatarSelect(avatar.id)}
                   >
-                    <ThemedText style={styles.avatarEmoji} className="text-4xl">
-                      {avatar}
-                    </ThemedText>
+                    <Image 
+                      source={avatar.image} 
+                      style={styles.avatarImage}
+                      resizeMode="cover"
+                    />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -166,7 +169,7 @@ export default function AddEditKidProfileScreen() {
             {/* Optional PIN */}
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-2">
-                🔒 PIN (Optional)
+                PIN (Optional)
               </ThemedText>
               <ThemedText style={styles.inputHelper} className="text-sm text-gray-500 mb-4 leading-5">
                 Set a 4-digit PIN if this child wants extra security for their profile
@@ -205,7 +208,7 @@ export default function AddEditKidProfileScreen() {
                 onPress={() => router.back()}
               >
                 <ThemedText style={styles.cancelButtonText} className="text-center text-lg font-semibold text-gray-600">
-                  ❌ Cancel
+                  Cancel
                 </ThemedText>
               </TouchableOpacity>
               
@@ -220,7 +223,7 @@ export default function AddEditKidProfileScreen() {
                 disabled={loading}
               >
                 <ThemedText style={styles.saveButtonText} className="text-center text-lg font-bold text-white">
-                  {loading ? '⏳ Saving...' : isEditing ? '✅ Update Profile' : '🎉 Create Profile'}
+                  {loading ? 'Saving...' : isEditing ? 'Update Profile' : 'Create Profile'}
                 </ThemedText>
               </TouchableOpacity>
             </View>
@@ -228,7 +231,7 @@ export default function AddEditKidProfileScreen() {
             {!isEditing && (
               <View style={styles.infoBox} className="bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-green-400 rounded-2xl p-6 mt-6 shadow-sm">
                 <View className="flex-row items-start">
-                  <ThemedText className="text-2xl mr-3">💡</ThemedText>
+                  <ThemedText className="text-2xl mr-3">Tip:</ThemedText>
                   <View className="flex-1">
                     <ThemedText className="text-green-800 font-semibold text-base mb-2">
                       Great! You're almost done!
@@ -328,6 +331,11 @@ const styles = StyleSheet.create({
   },
   avatarEmoji: {
     fontSize: 30,
+  },
+  avatarImage: {
+    width: '80%',
+    height: '80%',
+    borderRadius: 8,
   },
   pinContainer: {
     flexDirection: 'row',

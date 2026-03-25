@@ -16,7 +16,9 @@
     "test:rewards": "jest rewardsSystem", 
     "test:integration": "jest choreCompletion",
     "test:coverage": "jest --coverage",
-    "test:verbose": "jest --verbose"
+    "test:verbose": "jest --verbose",
+    "migrate": "npx ts-node scripts/run-migration.ts",
+    "migrate:manual": "npx ts-node scripts/run-migration.ts --manual"
   },
   "dependencies": {
     "@expo-google-fonts/lato": "^0.4.1",

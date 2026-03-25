@@ -9,8 +9,15 @@ import 'react-native-reanimated';
 import { useAuthStore, useUserStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 
+import { AchievementNotificationProvider } from '@/components/achievements/AchievementNotificationProvider';
+import { AnimationOrchestratorProvider } from '@/contexts/AnimationOrchestratorContext';
+import { AvatarUnlockProvider } from '@/contexts/AvatarUnlockContext';
 import { FontProvider } from '@/contexts/FontContext';
+import { PrizeBannerProvider } from '@/contexts/PrizeBannerContext';
 import { ThemeProvider as ChoresQuestThemeProvider } from '@/contexts/ThemeContext';
+import { ThemeUnlockProvider } from '@/contexts/ThemeUnlockContext';
+import { XPBannerProvider } from '@/contexts/XPBannerContext';
+import { useAppStateRefresh } from '@/hooks/useAppStateRefresh';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
 export default function RootLayout() {
@@ -57,8 +64,10 @@ export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 1000 * 60 * 5, // 5 minutes
+        staleTime: 1000 * 60 * 2, // 2 minutes default
         retry: 2,
+        refetchOnWindowFocus: true, // Refresh when app comes to foreground
+        refetchOnMount: 'always', // Always check for updates on mount
       },
     },
   }));
@@ -96,22 +105,43 @@ export default function RootLayout() {
     return null;
   }
 
+  // Component to handle app state refresh inside QueryClientProvider
+  const AppStateHandler = () => {
+    useAppStateRefresh();
+    return null;
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
+      <AppStateHandler />
       <ChoresQuestThemeProvider>
         <FontProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack initialRouteName="index">
-              <Stack.Screen name="index" options={{ headerShown: false }} />
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="(quests)/create" options={{ headerShown: false }} />
-              <Stack.Screen name="(rewards)/manage" options={{ headerShown: false }} />
-              <Stack.Screen name="auth" options={{ headerShown: false }} />
-              <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
-              <Stack.Screen name="+not-found" />
-            </Stack>
-            <StatusBar style="auto" />
-          </ThemeProvider>
+          <AvatarUnlockProvider>
+            <ThemeUnlockProvider>
+              <XPBannerProvider>
+                <PrizeBannerProvider>
+                  <AchievementNotificationProvider>
+                    <AnimationOrchestratorProvider>
+                    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+                      <Stack initialRouteName="index">
+                      <Stack.Screen name="index" options={{ headerShown: false }} />
+                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                      <Stack.Screen name="(screens)" options={{ headerShown: false }} />
+                      <Stack.Screen name="(quests)/create" options={{ headerShown: false }} />
+                      <Stack.Screen name="(rewards)/manage-prizes" options={{ headerShown: false }} />
+                      <Stack.Screen name="(rewards)/prizes-overview" options={{ headerShown: false }} />
+                      <Stack.Screen name="auth" options={{ headerShown: false }} />
+                      <Stack.Screen name="household-setup/index" options={{ headerShown: false, title: "Household Setup" }} />
+                      <Stack.Screen name="+not-found" />
+                    </Stack>
+                      <StatusBar style="auto" />
+                    </ThemeProvider>
+                    </AnimationOrchestratorProvider>
+                  </AchievementNotificationProvider>
+                </PrizeBannerProvider>
+              </XPBannerProvider>
+            </ThemeUnlockProvider>
+          </AvatarUnlockProvider>
         </FontProvider>
       </ChoresQuestThemeProvider>
     </QueryClientProvider>

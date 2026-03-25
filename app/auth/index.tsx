@@ -1,13 +1,20 @@
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { useAuthStore, useUserStore } from '../../lib/store';
+import { supabase } from '../../lib/supabase';
 
-export default function WelcomeScreen() {
+export default function SignInScreen() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const { isAuthenticated } = useAuthStore();
   const { activeProfile } = useUserStore();
+  const setAuthenticated = useAuthStore(state => state.setAuthenticated);
+  const setActiveProfile = useUserStore(state => state.setActiveProfile);
+  const setCurrentHousehold = useUserStore(state => state.setCurrentHousehold);
 
   useEffect(() => {
     // If already authenticated and has a profile, redirect to main app
@@ -16,159 +23,222 @@ export default function WelcomeScreen() {
     }
   }, [isAuthenticated, activeProfile]);
 
+  const handleSignIn = async () => {
+    if (loading) return;
+    
+    if (!email || !password) {
+      Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) throw error;
+
+      if (data.user) {
+        // Load parent's profile and household
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select(`
+            *,
+            households (*)
+          `)
+          .eq('auth_user_id', data.user.id)
+          .eq('profile_type', 'parent')
+          .single();
+
+        if (profileError) throw profileError;
+
+        // Store in app state
+        setAuthenticated(true, data.user.id);
+        setCurrentHousehold(profileData.households?.id);
+
+        router.replace('/auth/profile-selector' as any);
+      }
+    } catch (error: any) {
+      Alert.alert('Sign In Failed', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <ThemedView style={styles.container} className="flex-1 bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-800">
-      <View style={styles.content} className="flex-1 justify-center px-8 max-w-md self-center">
-        <View className="bg-white/10 backdrop-blur-sm rounded-3xl p-8 shadow-2xl border border-white/20">
-          <ThemedText style={styles.title} className="text-5xl font-bold text-center mb-3 text-white">
-            🏠 Chores Quest
-          </ThemedText>
-          <ThemedText style={styles.subtitle} className="text-xl text-center mb-6 text-white/90 font-semibold leading-7">
-            Turn household chores into an adventure!
-          </ThemedText>
-          
-          <ThemedText style={styles.description} className="text-base text-center mb-8 leading-6 text-white/80">
-            Create households, assign chores, earn XP, and unlock rewards. 
-            Make family responsibilities fun with our RPG-style chore management system.
-          </ThemedText>
+    <KeyboardAvoidingView 
+      style={styles.container} 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <ScrollView 
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <ThemedView style={styles.form}>
+            <ThemedText style={styles.title}>
+              Sign In
+            </ThemedText>
+            <ThemedText style={styles.subtitle}>
+              Sign in to your household or create a new one to get started
+            </ThemedText>
 
-          <View style={styles.features} className="mb-8">
-            <View className="bg-white/5 rounded-2xl p-6 border border-white/10">
-              <ThemedText style={styles.feature} className="text-base mb-3 text-white/90 font-medium flex-row items-center">
-                ✨ RPG-style progression system
+            <View style={styles.inputContainer}>
+              <ThemedText style={styles.inputLabel}>
+                Email Address
               </ThemedText>
-              <ThemedText style={styles.feature} className="text-base mb-3 text-white/90 font-medium flex-row items-center">
-                👨‍👩‍👧‍👦 Family household management
-              </ThemedText>
-              <ThemedText style={styles.feature} className="text-base mb-3 text-white/90 font-medium flex-row items-center">
-                🏆 Rewards and unlockables
-              </ThemedText>
-              <ThemedText style={styles.feature} className="text-base text-white/90 font-medium flex-row items-center">
-                📊 Progress tracking and statistics
-              </ThemedText>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter your email address"
+                placeholderTextColor="#9CA3AF"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+              />
             </View>
-          </View>
 
-          <View style={styles.buttonContainer} className="space-y-4">
+            <View style={styles.inputContainer}>
+              <ThemedText style={styles.inputLabel}>
+                Password
+              </ThemedText>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter your password"
+                placeholderTextColor="#9CA3AF"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoComplete="password"
+              />
+            </View>
+
             <TouchableOpacity
-              style={[styles.button, styles.primaryButton]}
-              className="py-4 px-6 rounded-2xl items-center bg-gradient-to-r from-green-500 to-emerald-600 shadow-2xl active:scale-95 transition-transform"
+              style={[styles.button, loading && styles.buttonDisabled]}
+              onPress={handleSignIn}
+              disabled={loading}
+            >
+              <ThemedText style={styles.buttonText}>
+                {loading ? 'Signing In...' : 'Sign In'}
+              </ThemedText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.signUpButton}
               onPress={() => router.push('/auth/parent-signup' as any)}
             >
-              <ThemedText style={[styles.buttonText, styles.primaryButtonText]} className="text-white text-xl font-bold">
-                🚀 Sign Up
+              <ThemedText style={styles.signUpButtonText}>
+                Create New Household
               </ThemedText>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.button, styles.secondaryButton]}
-              className="py-4 px-6 rounded-2xl items-center bg-white/20 border-2 border-white/40 backdrop-blur-sm shadow-xl active:scale-95 transition-transform"
-              onPress={() => router.push('/auth/parent-signin' as any)}
-            >
-              <ThemedText style={[styles.buttonText, styles.secondaryButtonText]} className="text-white text-xl font-bold">
-                🔑 Log In
-              </ThemedText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.button, styles.tertiaryButton]}
-              className="py-4 px-6 rounded-2xl items-center bg-white/10 border border-white/30 backdrop-blur-sm shadow-lg active:scale-95 transition-transform"
-              onPress={() => router.push('/auth/join-household' as any)}
-            >
-              <ThemedText style={[styles.buttonText, styles.tertiaryButtonText]} className="text-white/90 text-lg font-semibold">
-                🏠 Join Household
-              </ThemedText>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </ThemedView>
+          </ThemedView>
+        </ScrollView>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8fafc',
   },
-  content: {
+  scrollView: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
-    padding: 30,
-    maxWidth: 400,
-    alignSelf: 'center',
+    padding: 16,
   },
-  title: {
-    fontSize: 48,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 10,
-    color: '#1a1a1a',
-  },
-  subtitle: {
-    fontSize: 20,
-    textAlign: 'center',
-    marginBottom: 20,
-    color: '#666',
-    fontWeight: '600',
-  },
-  description: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 30,
-    lineHeight: 24,
-    color: '#555',
-  },
-  features: {
-    marginBottom: 40,
-  },
-  feature: {
-    fontSize: 16,
-    marginBottom: 8,
-    paddingLeft: 10,
-    color: '#333',
-  },
-  buttonContainer: {
-    gap: 15,
-  },
-  button: {
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    alignItems: 'center',
+  form: {
+    backgroundColor: 'white',
+    padding: 40,
+    borderRadius: 20,
+    marginHorizontal: 8,
+    minHeight: '75%',
+    justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 4,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 8,
   },
-  primaryButton: {
-    backgroundColor: '#007AFF',
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 12,
+    marginTop: 20,
+    color: '#1f2937',
   },
-  secondaryButton: {
-    backgroundColor: 'transparent',
+  subtitle: {
+    fontSize: 18,
+    textAlign: 'center',
+    marginBottom: 32,
+    color: '#6b7280',
+    lineHeight: 24,
+  },
+  inputContainer: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  input: {
     borderWidth: 2,
-    borderColor: '#007AFF',
+    borderColor: '#e5e7eb',
+    padding: 16,
+    borderRadius: 12,
+    fontSize: 16,
+    backgroundColor: '#f9fafb',
+    marginTop: 4,
   },
-  tertiaryButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#999',
+  button: {
+    backgroundColor: '#10b981',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    shadowColor: '#10b981',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   buttonText: {
-    fontSize: 18,
+    color: 'white',
+    textAlign: 'center',
+    fontSize: 16,
     fontWeight: '600',
   },
-  primaryButtonText: {
+  signUpButton: {
+    backgroundColor: '#6366f1',
+    padding: 15,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  signUpButtonText: {
     color: 'white',
-  },
-  secondaryButtonText: {
-    color: '#007AFF',
-  },
-  tertiaryButtonText: {
-    color: '#666',
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

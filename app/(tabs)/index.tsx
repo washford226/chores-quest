@@ -1,29 +1,24 @@
-import { QuestCompletionNotification } from '@/components/QuestCompletionNotification';
+import { PointsAnimation } from '@/components/PointsAnimation';
 import { ThemedBackground } from '@/components/ThemedBackground';
 import { ThemedText } from '@/components/ThemedTextNew';
 import { ThemedView } from '@/components/ThemedViewNew';
+import { getPrizeIcon, useAnimationOrchestrator } from '@/contexts/AnimationOrchestratorContext';
 import { useThemeColor } from '@/contexts/ThemeContext';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Animated, ScrollView, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useCompleteChore, useCurrentWeekAllChoreInstances, useHouseholdRewards, useMyChoreInstances } from '../../lib/queries';
-import { calculateXPProgress, useAuthStore, useUserStore } from '../../lib/store';
+import { useCompleteChore, useCurrentWeekAllChoreInstances, useHouseholdPrizes, useMyChoreInstances } from '../../lib/queries';
+import { useAuthStore, useUserStore } from '../../lib/store';
 
 export default function TodaysChoresScreen() {
   const { userId, isAuthenticated } = useAuthStore();
   const { activeProfile, currentHouseholdId } = useUserStore();
+  const { playAnimationSequence } = useAnimationOrchestrator();
   const [completedChores, setCompletedChores] = useState<Set<string>>(new Set());
   const [animatedValue] = useState(new Animated.Value(1));
-  const [showCompletionNotification, setShowCompletionNotification] = useState(false);
-  const [completionData, setCompletionData] = useState<{
-    xpGained: number;
-    oldLevel: number;
-    newLevel: number;
-    leveledUp: boolean;
-    availableRewards: any[];
-    choreName: string;
-  } | null>(null);
+  const [showPointsAnimation, setShowPointsAnimation] = useState(false);
+  const [pointsEarned, setPointsEarned] = useState(0);
 
   // Theme colors
   const primaryColor = useThemeColor('primary');
@@ -42,7 +37,7 @@ export default function TodaysChoresScreen() {
   // Queries
   const { data: myChoreInstances = [], isLoading: choresLoading } = useMyChoreInstances(activeProfile?.id);
   const { data: allWeekChoreInstances = [] } = useCurrentWeekAllChoreInstances(currentHouseholdId);
-  const { data: rewards = [] } = useHouseholdRewards(currentHouseholdId);
+  const { data: rewards = [] } = useHouseholdPrizes(currentHouseholdId);
   const completeChoreInstance = useCompleteChore();
 
   // Redirect to auth if not authenticated  
@@ -67,1326 +62,560 @@ export default function TodaysChoresScreen() {
     infoColor,
   });
 
-  // Process chore instances into categories
-  const processedChores = React.useMemo(() => {
-    if (!myChoreInstances) return { personal: [], group: [], weekly: [] };
-
-    // Get today's date in YYYY-MM-DD format to avoid timezone issues
-    const today = new Date();
-    const todayString = today.getFullYear() + '-' + 
-      String(today.getMonth() + 1).padStart(2, '0') + '-' + 
-      String(today.getDate()).padStart(2, '0');
+  // Get today's chores
+  const todaysChores = myChoreInstances.filter(chore => {
+    if (chore.completed) return false;
     
-    const personal: any[] = [];
-    const group: any[] = [];
-    const weekly: any[] = [];
+    const today = new Date();
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const todayName = dayNames[today.getDay()] as keyof typeof chore.chore_template.frequency;
+    
+    return chore.chore_template.frequency[todayName];
+  });
 
-    // Process personal chores from myChoreInstances
-    myChoreInstances.forEach((instance: any) => {
-      // Parse the due date and get YYYY-MM-DD format for comparison
-      const dueDate = new Date(instance.due_date);
-      const instanceDateString = dueDate.getFullYear() + '-' + 
-        String(dueDate.getMonth() + 1).padStart(2, '0') + '-' + 
-        String(dueDate.getDate()).padStart(2, '0');
-      
-      // Determine the actual chore type from the chores table
-      const choreType = instance.chores?.chore_type || 'daily';
-      const assignmentStrategy = instance.chores?.assignment_strategy || 'single';
-      
-      const chore = {
-        id: instance.id,
-        name: instance.chores?.title || 'Untitled Chore',
-        description: instance.chores?.description || '',
-        points: instance.chores?.point_value || 0,
-        difficulty: instance.chores?.difficulty || 1,
-        completed: instance.status === 'completed',
-        due_date: instance.due_date,
-        type: choreType === 'weekly' ? 'weekly' : (assignmentStrategy === 'group' ? 'group' : 'personal'),
-        chore_id: instance.chore_id,
-        household_id: instance.household_id,
-        assigned_to: instance.assigned_to,
-        status: instance.status,
-        completed_by: instance.completed_by,
-        week_identifier: instance.week_identifier,
-        generation_batch_id: instance.generation_batch_id,
-        assignment_group: instance.assignment_group,
-      };
+  // Get todays completed chores count for progress
+  const todaysCompletedCount = allWeekChoreInstances.filter(chore => {
+    if (!chore.completed) return false;
+    
+    const today = new Date();
+    const choreDate = new Date(chore.scheduled_date);
+    
+    return choreDate.toDateString() === today.toDateString();
+  }).length;
 
-      // Categorize based on due date and type
-      if (choreType !== 'weekly') {
-        // For non-weekly chores, include only today's chores
-        const isToday = instanceDateString === todayString;
-        
-        if (isToday) {
-          if (assignmentStrategy === 'group') {
-            group.push({
-              ...chore,
-              assigned_to: ['You'], // Simplified for now
-              completed_by: chore.completed ? ['You'] : [],
-              my_part_completed: chore.completed,
-            });
-          } else {
-            personal.push(chore);
-          }
-        }
-      }
-    });
+  // Get total daily chores for today across household
+  const todaysTotalChores = allWeekChoreInstances.filter(chore => {
+    const today = new Date();
+    const choreDate = new Date(chore.scheduled_date);
+    
+    return choreDate.toDateString() === today.toDateString();
+  }).length;
 
-    // Add weekly chores from allWeekChoreInstances
-    if (allWeekChoreInstances && activeProfile?.id) {
-      allWeekChoreInstances.forEach((instance: any) => {
-        if (instance.chores?.chore_type === 'weekly' && instance.assigned_to === activeProfile.id) {
-          const chore = {
-            id: instance.id,
-            name: instance.chores?.title || 'Untitled Chore',
-            description: instance.chores?.description || '',
-            points: instance.chores?.point_value || 0,
-            difficulty: instance.chores?.difficulty || 1,
-            completed: instance.status === 'completed',
-            due_date: instance.due_date,
-            type: 'weekly',
-            chore_id: instance.chore_id,
-            household_id: instance.household_id,
-            assigned_to: instance.assigned_to,
-            status: instance.status,
-            completed_by: instance.completed_by,
-            week_identifier: instance.week_identifier,
-            generation_batch_id: instance.generation_batch_id,
-            assignment_group: instance.assignment_group,
-          };
+  // Handle chore completion with orchestrated animations
+  const handleCompleteChore = (instanceId: string, choreName: string, xpReward: number) => {
+    // OPTIMISTIC UPDATE - immediately mark as completed in UI
+    setCompletedChores(prev => new Set([...prev, instanceId]));
 
-          weekly.push(chore);
-        }
-      });
-    }
+    // Set up basic animation data
+    let animationData: any = {
+      xpGained: xpReward,
+      prizeData: [],
+      achievements: []
+    };
 
-    return { personal, group, weekly };
-  }, [myChoreInstances, allWeekChoreInstances, activeProfile?.id]);
+    // Points animation
+    setPointsEarned(xpReward);
+    setShowPointsAnimation(true);
 
-  // Utility function to render difficulty stars
-  const renderDifficultyStars = (difficulty: number) => {
-    const starCount = Math.min(Math.max(difficulty, 1), 5);
-    return '⭐'.repeat(starCount);
-  };
-
-  // Get stats for progress display
-  const allChores = [...processedChores.personal, ...processedChores.group, ...processedChores.weekly];
-  const todaysChores = [...processedChores.personal, ...processedChores.group];
-  const myPersonalChores = processedChores.personal.filter((chore: any) => !chore.completed);
-  const myGroupChores = processedChores.group.filter((chore: any) => !chore.my_part_completed);
-  const myWeeklyChores = processedChores.weekly.filter((chore: any) => !chore.completed);
-  
-  const completedTodayChores = todaysChores.filter((chore: any) => 
-    chore.completed || 
-    (chore.type === 'group' && chore.my_part_completed)
-  );
-  
-  const totalPointsToday = completedTodayChores.reduce((sum: number, chore: any) => {
-    if (chore.type === 'group' && chore.my_part_completed) {
-      return sum + Math.floor(chore.points / (chore.assigned_to?.length || 1)); // Split points for group chores
-    }
-    return sum + chore.points;
-  }, 0);
-
-  const progressPercentage = todaysChores.length > 0 ? (completedTodayChores.length / todaysChores.length) * 100 : 0;
-
-  const playCompletionAnimation = () => {
-    Animated.sequence([
-      Animated.timing(animatedValue, {
-        toValue: 1.2,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(animatedValue, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  const handleCompleteChore = (instanceId: string, choreData: any) => {
-    if (completeChoreInstance.isPending) return;
-
-    // Calculate old level before completion
-    const oldXP = activeProfile?.total_xp || 0;
-    const oldLevel = calculateXPProgress(oldXP).level;
-
+    // Complete the chore
     completeChoreInstance.mutate(
       { instanceId },
       {
         onSuccess: (data) => {
-          const xpGained = data.points_awarded;
-          const newXP = oldXP + xpGained;
-          const newLevel = calculateXPProgress(newXP).level;
-          const leveledUp = newLevel > oldLevel;
-
-          // Filter rewards that the user can now afford
-          const affordableRewards = rewards.filter(reward => {
-            if (reward.reward_type === 'points') {
-              return newXP >= (reward.points_required || 0);
-            }
-            return false; // For now, only handle points-based rewards
-          });
-
-          // Set completion data for modal
-          setCompletionData({
-            xpGained,
-            oldLevel,
-            newLevel,
-            leveledUp,
-            availableRewards: affordableRewards.slice(0, 3), // Show max 3 rewards
-            choreName: choreData.name
-          });
-
-          // Play animations
-          playCompletionAnimation();
+          console.log('Chore completion response:', data);
           
-          // Show completion notification
-          setShowCompletionNotification(true);
+          // Get user's current stats for level calculations
+          const currentXP = activeProfile?.total_xp || 0;
+          const actualXpGained = data.points_awarded || xpReward;
+          const newXP = currentXP + actualXpGained;
+          animationData.xpGained = actualXpGained;
+
+          // Prepare prize data for banners
+          const prizeData: any[] = [];
+          if (rewards && rewards.length > 0) {
+            for (const reward of rewards) {
+              if (reward.prize_type !== 'points') continue;
+              
+              const currentProgress = newXP;
+              const pointsRequired = reward.points_required || 0;
+              const progressPercentage = Math.min(100, (currentProgress / pointsRequired) * 100);
+              const isUnlocked = currentProgress >= pointsRequired;
+              
+              // Calculate old progress to see if there's meaningful change
+              const oldProgress = currentXP; 
+            
+              // Only show prize banner if there's meaningful progress or it's newly unlocked
+              const oldPercentage = reward.points_required 
+                ? Math.min(100, (oldProgress / reward.points_required) * 100)
+                : 0;
+            
+              if (progressPercentage > oldPercentage || isUnlocked) {
+                prizeData.push({
+                  prizeTitle: reward.title,
+                  prizeDescription: reward.description,
+                  prizeCategory: reward.prize_category,
+                  prizeIcon: getPrizeIcon(reward.prize_category),
+                  questName: choreName,
+                  pointsEarned: actualXpGained,
+                  totalPoints: currentProgress,
+                  pointsRequired: reward.points_required || 0,
+                  progressPercentage,
+                  isUnlocked,
+                  targetScope: reward.target_scope,
+                });
+              }
+            }
+            animationData.prizeData = prizeData;
+
+            // Prepare achievement data
+            if (data.achievements_unlocked && data.achievements_unlocked.length > 0) {
+              animationData.achievements = data.achievements_unlocked;
+            }
+
+            // Play the orchestrated animation sequence
+            console.log('🎬 Playing orchestrated animation sequence');
+            playAnimationSequence(animationData);
+          }
         },
         onError: (error: any) => {
           console.error('Error completing chore:', error);
+          
+          // REVERT OPTIMISTIC UPDATE on error
+          setCompletedChores(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(instanceId);
+            return newSet;
+          });
+          
           Alert.alert('Error', 'Failed to complete chore. Please try again.');
         }
       }
     );
   };
 
-  // TEST FUNCTION - Simulate quest completion for testing animations
-  const handleTestCompletion = () => {
-    const oldXP = activeProfile?.total_xp || 0;
-    const oldLevel = calculateXPProgress(oldXP).level;
-    
-    // Simulate different completion scenarios with varying rewards
-    const testScenarios = [
-      { xp: 25, name: "Daily Room Cleaning 🧹", emoji: "🏠" },
-      { xp: 50, name: "Kitchen Deep Clean 🍽️", emoji: "✨" },
-      { xp: 100, name: "Weekly Laundry Marathon 👕", emoji: "🧺" },
-      { xp: 200, name: "Mega House Organization 📦", emoji: "🏆" },
-      { xp: 300, name: "Epic Garage Cleanup 🚗", emoji: "💪" },
-      { xp: 15, name: "Quick Dish Duty 🍴", emoji: "⚡" },
-      { xp: 75, name: "Bathroom Deep Scrub 🚿", emoji: "🧼" },
-    ];
-    
-    const randomScenario = testScenarios[Math.floor(Math.random() * testScenarios.length)];
-    const xpGained = randomScenario.xp;
-    const newXP = oldXP + xpGained;
-    const newLevel = calculateXPProgress(newXP).level;
-    const leveledUp = newLevel > oldLevel;
-
-    // Filter rewards that the user can now afford
-    const affordableRewards = rewards.filter(reward => {
-      if (reward.reward_type === 'points') {
-        return newXP >= (reward.points_required || 0);
-      }
-      return false;
-    });
-
-    // Add some mock rewards if none exist for testing
-    let testRewards = affordableRewards;
-    if (testRewards.length === 0) {
-      testRewards = [
-        { 
-          id: 'test1', 
-          title: 'Extra Screen Time', 
-          reward_category: 'activity' as const, 
-          points_required: newXP - 50,
-          household_id: currentHouseholdId || '',
-          reward_type: 'points' as const,
-          target_scope: 'individual' as const,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          custom_icon: '📺',
-          description: 'Test reward for animation',
-          cooldown_days: 0,
-          created_by: activeProfile?.id || ''
-        },
-        { 
-          id: 'test2', 
-          title: 'Choose Dinner', 
-          reward_category: 'privilege' as const, 
-          points_required: newXP - 25,
-          household_id: currentHouseholdId || '',
-          reward_type: 'points' as const,
-          target_scope: 'individual' as const,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          custom_icon: '🍽️',
-          description: 'Test reward for animation',
-          cooldown_days: 0,
-          created_by: activeProfile?.id || ''
-        },
-        { 
-          id: 'test3', 
-          title: 'Stay Up Late', 
-          reward_category: 'privilege' as const, 
-          points_required: newXP - 10,
-          household_id: currentHouseholdId || '',
-          reward_type: 'points' as const,
-          target_scope: 'individual' as const,
-          active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          custom_icon: '🌙',
-          description: 'Test reward for animation',
-          cooldown_days: 0,
-          created_by: activeProfile?.id || ''
-        },
-      ].filter(reward => reward.points_required <= newXP);
+    // If no profile selected, show message to join one
+    if (!activeProfile) {
+      return (
+        <ThemedBackground overlay={true} overlayOpacity={0.1}>
+          <SafeAreaView style={styles.container}>
+            <View style={styles.emptyState}>
+              <ThemedText style={styles.emptyStateIcon}>🏰</ThemedText>
+              <ThemedText style={styles.emptyTitle}>Join Your Guild!</ThemedText>
+              <ThemedText style={styles.emptyText}>
+                You need to join a household to start your quest! Ask your Guild Master to invite you.
+              </ThemedText>
+              <TouchableOpacity 
+                style={styles.createGuildButton}
+                onPress={() => router.push('/guild-master' as any)}
+              >
+                <ThemedText style={styles.createGuildButtonText}>Create Guild</ThemedText>
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        </ThemedBackground>
+      );
     }
 
-    console.log(`🧪 Testing completion: ${randomScenario.name} (+${xpGained} XP)`);
-    console.log(`📊 XP: ${oldXP} → ${newXP} ${leveledUp ? `🎉 LEVEL UP! ${oldLevel} → ${newLevel}` : ''}`);
-
-    // Set completion data for modal
-    setCompletionData({
-      xpGained,
-      oldLevel,
-      newLevel,
-      leveledUp,
-      availableRewards: testRewards.slice(0, 3),
-      choreName: randomScenario.name
+    // Get current date info
+    const today = new Date();
+    const todayString = today.toLocaleDateString('en-US', { 
+      weekday: 'long', 
+      month: 'long', 
+      day: 'numeric' 
     });
+    const currentDayIndex = (today.getDay() + 6) % 7; // Convert Sunday=0 to Monday=0
 
-    // Play animations
-    playCompletionAnimation();
-    
-    // Show completion notification
-    setShowCompletionNotification(true);
-  };
-
-  // If no profile selected, show message to join one
-  if (!activeProfile) {
     return (
       <ThemedBackground overlay={true} overlayOpacity={0.1}>
         <SafeAreaView style={styles.container}>
-          <View style={styles.emptyState}>
-            <ThemedText style={styles.emptyStateIcon}>🏰</ThemedText>
-            <ThemedText style={styles.emptyTitle}>Join Your Guild!</ThemedText>
-            <ThemedText style={styles.emptyText}>
-              You need to join a household to start your quest! Ask your Guild Master to invite you.
-            </ThemedText>
-            <TouchableOpacity 
-              style={styles.createGuildButton}
-              onPress={() => router.push('/guild-master' as any)}
-            >
-              <ThemedText style={styles.createGuildButtonText}>Create Guild</ThemedText>
-            </TouchableOpacity>
-          </View>
+          {/* Points Animation */}
+          <PointsAnimation
+            visible={showPointsAnimation}
+            points={pointsEarned}
+            onComplete={() => setShowPointsAnimation(false)}
+            style={{
+              top: '50%',
+              left: '50%',
+              marginLeft: -75,
+              marginTop: -40,
+            }}
+          />
+          
+          <ScrollView 
+            style={styles.scrollView} 
+            contentContainerStyle={{ paddingBottom: 100 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Header Section */}
+            <Animated.View style={[styles.header, { transform: [{ scale: animatedValue }] }]}>
+              <ThemedView style={styles.headerCard}>
+                <View style={styles.headerContent}>
+                  <ThemedText style={styles.dateHeader}>
+                    {todayString}
+                  </ThemedText>
+                  <ThemedText style={styles.greeting}>
+                    Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}!
+                  </ThemedText>
+                  <ThemedText style={[styles.playerName, { color: primaryColor }]}>
+                    {activeProfile?.display_name || 'Adventurer'}
+                  </ThemedText>
+                  <ThemedText style={styles.headerSubtext}>Ready for today&apos;s epic quests?</ThemedText>
+                </View>
+              </ThemedView>
+            </Animated.View>
+
+            {/* Loading State */}
+            {choresLoading && (
+              <ThemedView style={styles.loadingContainer}>
+                <ThemedText style={styles.loadingText}>Loading your quests...</ThemedText>
+              </ThemedView>
+            )}
+
+            {!choresLoading && (
+              <>
+                {/* Progress Card */}
+                <ThemedView style={styles.progressCard}>
+                  <View style={styles.progressHeader}>
+                    <ThemedText style={styles.progressTitle}>Guild Progress</ThemedText>
+                    <ThemedText style={styles.progressSubtitle}>Today&apos;s Quest Completion</ThemedText>
+                  </View>
+                  
+                  <View style={styles.progressContainer}>
+                    <View style={styles.progressBarBackground}>
+                      <View 
+                        style={[
+                          styles.progressBarFill, 
+                          { 
+                            width: `${todaysTotalChores > 0 ? (todaysCompletedCount / todaysTotalChores) * 100 : 0}%`,
+                            backgroundColor: primaryColor 
+                          }
+                        ]} 
+                      />
+                    </View>
+                    <ThemedText style={styles.progressText}>
+                      {todaysCompletedCount} / {todaysTotalChores} quests completed
+                    </ThemedText>
+                  </View>
+                </ThemedView>
+
+                {/* Today's Chores */}
+                <View style={styles.section}>
+                  <ThemedText style={styles.sectionTitle}>Today&apos;s Quests ⚔️</ThemedText>
+                  {todaysChores.length === 0 ? (
+                    <ThemedView style={styles.emptyChoresCard}>
+                      <ThemedText style={styles.emptyChoresIcon}>🎉</ThemedText>
+                      <ThemedText style={styles.emptyChoresTitle}>All Done!</ThemedText>
+                      <ThemedText style={styles.emptyChoresText}>
+                        You've completed all your quests for today! Take a well-deserved break, champion!
+                      </ThemedText>
+                    </ThemedView>
+                  ) : (
+                    todaysChores.map((choreInstance) => {
+                      const isCompleted = completedChores.has(choreInstance.id);
+                      const choreTemplate = choreInstance.chore_template;
+
+                      return (
+                        <ThemedView 
+                          key={choreInstance.id} 
+                          style={[
+                            styles.choreCard,
+                            isCompleted && styles.choreCardCompleted
+                          ]}
+                        >
+                          <View style={styles.choreHeader}>
+                            <View style={styles.choreInfo}>
+                              <ThemedText style={[
+                                styles.choreTitle,
+                                isCompleted && styles.choreCompletedText
+                              ]}>
+                                {choreTemplate.title}
+                              </ThemedText>
+                              {choreTemplate.description && (
+                                <ThemedText style={[
+                                  styles.choreDescription,
+                                  isCompleted && styles.choreCompletedText
+                                ]}>
+                                  {choreTemplate.description}
+                                </ThemedText>
+                              )}
+                            </View>
+                            
+                            {isCompleted ? (
+                              <View style={[styles.completedBadge, { backgroundColor: successColor }]}>
+                                <ThemedText style={styles.completedBadgeText}>✓ Done</ThemedText>
+                              </View>
+                            ) : (
+                              <TouchableOpacity
+                                style={[styles.completeButton, { backgroundColor: primaryColor }]}
+                                onPress={() => handleCompleteChore(
+                                  choreInstance.id, 
+                                  choreTemplate.title, 
+                                  choreTemplate.xp_reward
+                                )}
+                              >
+                                <ThemedText style={styles.completeButtonText}>
+                                  Complete (+{choreTemplate.xp_reward} XP)
+                                </ThemedText>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+
+                          {choreTemplate.estimated_duration && (
+                            <View style={styles.choreFooter}>
+                              <ThemedText style={styles.choreMeta}>
+                                ⏱️ ~{choreTemplate.estimated_duration} min
+                              </ThemedText>
+                              <ThemedText style={[styles.choreXP, { color: primaryColor }]}>
+                                ⭐ {choreTemplate.xp_reward} XP
+                              </ThemedText>
+                            </View>
+                          )}
+                        </ThemedView>
+                      );
+                    })
+                  )}
+                </View>
+              </>
+            )}
+          </ScrollView>
         </SafeAreaView>
       </ThemedBackground>
     );
   }
 
-  // Get current date info
-  const today = new Date();
-  const todayString = today.toLocaleDateString('en-US', { 
-    weekday: 'long', 
-    month: 'long', 
-    day: 'numeric' 
-  });
-  
-  const currentWeekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const currentDayIndex = (today.getDay() + 6) % 7; // Convert Sunday=0 to Monday=0
-
-  return (
-    <ThemedBackground overlay={true} overlayOpacity={0.1}>
-      <SafeAreaView style={styles.container}>
-        <ScrollView 
-          style={styles.scrollView} 
-          contentContainerStyle={{ paddingBottom: 100 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header Section */}
-          <Animated.View style={[styles.header, { transform: [{ scale: animatedValue }] }]}>
-            <ThemedView style={styles.headerCard}>
-              <View style={styles.headerContent}>
-                <ThemedText style={styles.dateHeader}>
-                  {todayString}
-                </ThemedText>
-                <ThemedText style={styles.greeting}>
-                  Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}!
-                </ThemedText>
-                <ThemedText style={[styles.playerName, { color: primaryColor }]}>
-                  {activeProfile?.display_name || 'Adventurer'}
-                </ThemedText>
-                <ThemedText style={styles.headerSubtext}>Ready for today&apos;s epic quests?</ThemedText>
-              </View>
-            </ThemedView>
-          </Animated.View>
-
-          {/* TEST BUTTON - Remove in production */}
-          <ThemedView style={styles.testButtonContainer}>
-            <TouchableOpacity 
-              style={[styles.testButton, { backgroundColor: warningColor }]}
-              onPress={handleTestCompletion}
-            >
-              <ThemedText style={styles.testButtonText}>
-                🧪 Test Quest Completion
-              </ThemedText>
-            </TouchableOpacity>
-          </ThemedView>
-
-          {/* Rest of the content... */}
-
-          {/* Loading State */}
-          {choresLoading && (
-            <ThemedView style={styles.loadingContainer}>
-              <ThemedText style={styles.loadingText}>Loading your quests...</ThemedText>
-            </ThemedView>
-          )}
-
-          {!choresLoading && (
-            <>
-              {/* Progress Card */}
-              <ThemedView style={styles.progressCard}>
-                <View style={styles.progressHeader}>
-                  <ThemedText style={styles.progressTitle}>Today&apos;s Progress</ThemedText>
-                  <View style={styles.progressStats}>
-                    <View style={styles.statItem}>
-                      <ThemedText style={[styles.statNumber, { color: successColor }]}>
-                        {completedTodayChores.length}/{todaysChores.length}
-                      </ThemedText>
-                      <ThemedText style={styles.statLabel}>Quests</ThemedText>
-                    </View>
-                    <View style={styles.statItem}>
-                      <ThemedText style={[styles.statNumber, { color: warningColor }]}>
-                        {totalPointsToday}
-                      </ThemedText>
-                      <ThemedText style={styles.statLabel}>Points</ThemedText>
-                    </View>
-                  </View>
-                </View>
-                
-                {/* Progress Bar */}
-                <View style={styles.progressBarContainer}>
-                  <View 
-                    style={[
-                      styles.progressBar, 
-                      { 
-                        backgroundColor: progressPercentage === 100 ? successColor : primaryColor,
-                        width: `${progressPercentage}%` 
-                      }
-                    ]} 
-                  />
-                </View>
-                
-                {/* Status Text */}
-                <ThemedText style={styles.progressStatus}>
-                  {progressPercentage === 100 
-                    ? "🎉 All quests complete! You're a true champion!" 
-                    : `${todaysChores.length - completedTodayChores.length} quests remaining - you've got this!`}
-                </ThemedText>
-              </ThemedView>
-
-              {/* Personal Chores Section */}
-              <View style={styles.section}>
-                <ThemedText style={styles.sectionTitle}>🎯 Your Personal Chores</ThemedText>
-                <ThemedText style={styles.sectionSubtitle}>Solo quests - Today</ThemedText>
-                {myPersonalChores.length === 0 ? (
-                  <ThemedView style={styles.emptyChores}>
-                    <ThemedText style={styles.emptyChoresText}>
-                      All your personal chores are done! Great job!
-                    </ThemedText>
-                  </ThemedView>
-                ) : (
-                  myPersonalChores.map((chore: any) => (
-                    <ChoreCard 
-                      key={chore.id} 
-                      chore={chore} 
-                      onComplete={handleCompleteChore}
-                      renderDifficultyStars={renderDifficultyStars}
-                      styles={styles}
-                      completedChores={completedChores}
-                      primaryColor={primaryColor}
-                      successColor={successColor}
-                      infoColor={infoColor}
-                    />
-                  ))
-                )}
-              </View>
-
-              {/* Group Chores Section */}
-              {myGroupChores.length > 0 && (
-                <View style={styles.section}>
-                  <ThemedText style={styles.sectionTitle}>🤝 Group Chores</ThemedText>
-                  <ThemedText style={styles.sectionSubtitle}>Team quests - Today</ThemedText>
-                  {myGroupChores.map((chore: any) => (
-                    <GroupChoreCard 
-                      key={chore.id} 
-                      chore={chore} 
-                      onComplete={handleCompleteChore}
-                      renderDifficultyStars={renderDifficultyStars}
-                      styles={styles}
-                      completedChores={completedChores}
-                      successColor={successColor}
-                      infoColor={infoColor}
-                    />
-                  ))}
-                </View>
-              )}
-
-              {/* Weekly Chores Section */}
-              <View style={styles.section}>
-                <ThemedText style={styles.sectionTitle}>📅 Your Weekly Chores</ThemedText>
-                <ThemedText style={styles.sectionSubtitle}>Complete anytime this week</ThemedText>
-                {myWeeklyChores.length > 0 ? (
-                  <>
-                    {myWeeklyChores.map((chore: any) => (
-                      chore.type === 'weekly-group' ? (
-                        <GroupChoreCard 
-                          key={chore.id} 
-                          chore={chore} 
-                          onComplete={handleCompleteChore}
-                          renderDifficultyStars={renderDifficultyStars}
-                          styles={styles}
-                          completedChores={completedChores}
-                          successColor={successColor}
-                          infoColor={infoColor}
-                        />
-                      ) : (
-                        <ChoreCard 
-                          key={chore.id} 
-                          chore={chore} 
-                          onComplete={handleCompleteChore}
-                          renderDifficultyStars={renderDifficultyStars}
-                          styles={styles}
-                          completedChores={completedChores}
-                          primaryColor={primaryColor}
-                          successColor={successColor}
-                          infoColor={infoColor}
-                        />
-                      )
-                    ))}
-                  </>
-                ) : (
-                  <View style={styles.emptyState}>
-                    <ThemedText style={styles.emptyText}>
-                      No weekly chores assigned to you this week! 🎉
-                    </ThemedText>
-                  </View>
-                )}
-              </View>
-
-              {/* Completed Today */}
-              {completedTodayChores.length > 0 && (
-                <View style={styles.section}>
-                  <ThemedText style={styles.sectionTitle}>✅ Completed Today</ThemedText>
-                  {completedTodayChores.map((chore: any) => (
-                    <ThemedView key={chore.id} style={styles.completedChoreCard}>
-                      <View style={styles.completedChoreInfo}>
-                        <ThemedText style={styles.completedChoreName}>{chore.name}</ThemedText>
-                        <ThemedText style={styles.completedChoreBy}>
-                          {chore.completed_by ? `Completed by ${chore.completed_by}` : 'Completed by you'}
-                        </ThemedText>
-                      </View>
-                      <View style={[styles.completedPoints, { backgroundColor: warningColor }]}>
-                        <ThemedText style={styles.completedPointsText}>+{chore.points || 0}</ThemedText>
-                      </View>
-                    </ThemedView>
-                  ))}
-                </View>
-              )}
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-
-      {/* Quest Completion Notification */}
-      <QuestCompletionNotification
-        visible={showCompletionNotification}
-        completionData={completionData}
-        onAnimationComplete={() => setShowCompletionNotification(false)}
-      />
-    </ThemedBackground>
-  );
-}
-
-// Individual Chore Card Component
-const ChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, completedChores, primaryColor, successColor, infoColor }: any) => {
-  const isCompleted = chore.completed || completedChores.has(chore.id);
-  
-  const getTypeLabel = (chore: any) => {
-    if (chore.due_date === 'today') return 'Today';
-    if (chore.due_date === 'this week') return 'This Week';
-    // Format the actual due date nicely
-    if (chore.due_date) {
-      const dueDate = new Date(chore.due_date);
-      const isToday = dueDate.toDateString() === new Date().toDateString();
-      
-      if (isToday) {
-        return 'Today';
-      } else {
-        return dueDate.toLocaleDateString();
-      }
-    }
-    return chore.due_date;
+  const createStyles = (colors: {
+    primaryColor: string;
+    backgroundColor: string;
+    backgroundCard: string;
+    textColor: string;
+    textSecondary: string;
+    textMuted: string;
+    borderColor: string;
+    successColor: string;
+    errorColor: string;
+    warningColor: string;
+    infoColor: string;
+  }) => {
+    return {
+      container: {
+        flex: 1,
+      } as const,
+      scrollView: {
+        flex: 1,
+      } as const,
+      header: {
+        marginBottom: 20,
+      } as const,
+      headerCard: {
+        marginHorizontal: 16,
+        marginTop: 16,
+        borderRadius: 16,
+        padding: 20,
+      } as const,
+      headerContent: {
+        alignItems: 'center' as const,
+      },
+      dateHeader: {
+        fontSize: 16,
+        fontWeight: '600' as const,
+        color: colors.textSecondary,
+        marginBottom: 4,
+      },
+      greeting: {
+        fontSize: 24,
+        fontWeight: 'bold' as const,
+        color: colors.textColor,
+        marginBottom: 2,
+      },
+      playerName: {
+        fontSize: 20,
+        fontWeight: '700' as const,
+        marginBottom: 4,
+      },
+      headerSubtext: {
+        fontSize: 14,
+        color: colors.textSecondary,
+        textAlign: 'center' as const,
+      },
+      loadingContainer: {
+        padding: 40,
+        alignItems: 'center' as const,
+      } as const,
+      loadingText: {
+        fontSize: 16,
+        color: colors.textSecondary,
+      },
+      progressCard: {
+        marginHorizontal: 16,
+        marginBottom: 20,
+        borderRadius: 16,
+        padding: 20,
+      } as const,
+      progressHeader: {
+        marginBottom: 16,
+        alignItems: 'center' as const,
+      },
+      progressTitle: {
+        fontSize: 18,
+        fontWeight: 'bold' as const,
+        color: colors.textColor,
+        marginBottom: 4,
+      },
+      progressSubtitle: {
+        fontSize: 14,
+        color: colors.textSecondary,
+      },
+      progressContainer: {
+        alignItems: 'center' as const,
+      },
+      progressBarBackground: {
+        width: '100%',
+        height: 12,
+        backgroundColor: colors.borderColor,
+        borderRadius: 6,
+        marginBottom: 12,
+      } as const,
+      progressBarFill: {
+        height: '100%',
+        borderRadius: 6,
+      } as const,
+      progressText: {
+        fontSize: 14,
+        fontWeight: '500' as const,
+        color: colors.textColor,
+      },
+      section: {
+        marginBottom: 24,
+      } as const,
+      sectionTitle: {
+        fontSize: 22,
+        fontWeight: 'bold' as const,
+        color: colors.textColor,
+        marginHorizontal: 16,
+        marginBottom: 16,
+      },
+      emptyChoresCard: {
+        marginHorizontal: 16,
+        borderRadius: 16,
+        padding: 32,
+        alignItems: 'center' as const,
+      } as const,
+      emptyChoresIcon: {
+        fontSize: 48,
+        marginBottom: 16,
+      },
+      emptyChoresTitle: {
+        fontSize: 20,
+        fontWeight: 'bold' as const,
+        color: colors.textColor,
+        marginBottom: 8,
+        textAlign: 'center' as const,
+      },
+      emptyChoresText: {
+        fontSize: 14,
+        color: colors.textSecondary,
+        textAlign: 'center' as const,
+        lineHeight: 20,
+      },
+      choreCard: {
+        marginHorizontal: 16,
+        marginBottom: 12,
+        borderRadius: 12,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: colors.borderColor,
+      } as const,
+      choreCardCompleted: {
+        opacity: 0.7,
+        borderColor: colors.successColor,
+        backgroundColor: colors.backgroundCard,
+      } as const,
+      choreHeader: {
+        flexDirection: 'row' as const,
+        justifyContent: 'space-between' as const,
+        alignItems: 'flex-start' as const,
+        marginBottom: 8,
+      },
+      choreInfo: {
+        flex: 1,
+        marginRight: 12,
+      } as const,
+      choreTitle: {
+        fontSize: 16,
+        fontWeight: '600' as const,
+        color: colors.textColor,
+        marginBottom: 4,
+      },
+      choreDescription: {
+        fontSize: 14,
+        color: colors.textSecondary,
+        lineHeight: 20,
+      },
+      choreCompletedText: {
+        textDecorationLine: 'line-through' as const,
+        color: colors.textMuted,
+      },
+      completeButton: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+      } as const,
+      completeButtonText: {
+        color: 'white',
+        fontSize: 12,
+        fontWeight: '600' as const,
+      },
+      completedBadge: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+      } as const,
+      completedBadgeText: {
+        color: 'white',
+        fontSize: 12,
+        fontWeight: '600' as const,
+      },
+      choreFooter: {
+        flexDirection: 'row' as const,
+        justifyContent: 'space-between' as const,
+        alignItems: 'center' as const,
+        marginTop: 8,
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: colors.borderColor,
+      },
+      choreMeta: {
+        fontSize: 12,
+        color: colors.textMuted,
+      },
+      choreXP: {
+        fontSize: 12,
+        fontWeight: '600' as const,
+      },
+      emptyState: {
+        flex: 1,
+        justifyContent: 'center' as const,
+        alignItems: 'center' as const,
+        padding: 32,
+      } as const,
+      emptyStateIcon: {
+        fontSize: 64,
+        marginBottom: 20,
+      },
+      emptyTitle: {
+        fontSize: 24,
+        fontWeight: 'bold' as const,
+        color: colors.textColor,
+        marginBottom: 12,
+        textAlign: 'center' as const,
+      },
+      emptyText: {
+        fontSize: 16,
+        color: colors.textSecondary,
+        textAlign: 'center' as const,
+        lineHeight: 24,
+        marginBottom: 24,
+      },
+      createGuildButton: {
+        backgroundColor: colors.primaryColor,
+        paddingHorizontal: 24,
+        paddingVertical: 12,
+        borderRadius: 12,
+      } as const,
+      createGuildButtonText: {
+        color: 'white',
+        fontSize: 16,
+        fontWeight: '600' as const,
+      },
+    };
   };
-  
-  return (
-    <ThemedView style={styles.choreCard}>
-      <View style={styles.choreHeader}>
-        <View style={styles.choreInfo}>
-          <View style={styles.choreNameRow}>
-            <ThemedText style={styles.choreName}>{chore.name}</ThemedText>
-            {chore.type === 'personal' && (
-              <View style={styles.personalBadge}>
-                <ThemedText style={styles.personalBadgeText}>Personal</ThemedText>
-              </View>
-            )}
-            {chore.type === 'weekly' && (
-              <View style={styles.weeklyBadge}>
-                <ThemedText style={styles.weeklyBadgeText}>Weekly</ThemedText>
-              </View>
-            )}
-          </View>
-          {chore.description && (
-            <ThemedText style={styles.choreDescription}>{chore.description}</ThemedText>
-          )}
-          <ThemedText style={styles.choreDate}>Due: {getTypeLabel(chore)}</ThemedText>
-          <View style={styles.choreDetails}>
-            <ThemedText style={styles.choreStars}>{renderDifficultyStars(chore.difficulty)}</ThemedText>
-            <ThemedText style={styles.chorePoints}>+{chore.points} points</ThemedText>
-          </View>
-        </View>
-        <View style={styles.choreRewards}>
-          <View style={styles.pointsReward}>
-            <ThemedText style={styles.pointsRewardText}>{chore.points || 0} Points</ThemedText>
-          </View>
-        </View>
-      </View>
-
-      <TouchableOpacity 
-        style={[
-          styles.completeButton,
-          { backgroundColor: isCompleted ? successColor : primaryColor }
-        ]}
-        onPress={() => !isCompleted && onComplete(chore.id, chore)}
-        disabled={isCompleted}
-      >
-        <ThemedText style={styles.completeButtonText}>
-          {isCompleted ? '✅ Complete' : '⚔️ Complete Quest'}
-        </ThemedText>
-      </TouchableOpacity>
-    </ThemedView>
-  );
-};
-
-// Group Chore Card Component
-const GroupChoreCard = ({ chore, onComplete, renderDifficultyStars, styles, completedChores, successColor, infoColor }: any) => {
-  const isCompleted = chore.completed || chore.my_part_completed || completedChores.has(chore.id);
-  
-  const getTypeLabel = (chore: any) => {
-    if (chore.due_date === 'today') return 'Today';
-    if (chore.due_date === 'this week') return 'This Week';
-    return chore.due_date;
-  };
-  
-  return (
-    <ThemedView style={styles.choreCard}>
-      <View style={styles.choreHeader}>
-        <View style={styles.choreInfo}>
-          <View style={styles.choreNameRow}>
-            <ThemedText style={styles.choreName}>{chore.name}</ThemedText>
-            <View style={styles.groupBadge}>
-              <ThemedText style={styles.groupBadgeText}>Group</ThemedText>
-            </View>
-          </View>
-          {chore.description && (
-            <ThemedText style={styles.choreDescription}>{chore.description}</ThemedText>
-          )}
-          <ThemedText style={styles.choreDate}>{getTypeLabel(chore)}</ThemedText>
-          <View style={styles.choreDetails}>
-            <ThemedText style={styles.choreStars}>{renderDifficultyStars(chore.difficulty)}</ThemedText>
-            <ThemedText style={styles.chorePoints}>+{Math.floor((chore.points || 0) / (chore.assigned_to?.length || 1))} points</ThemedText>
-          </View>
-        </View>
-        <View style={styles.choreRewards}>
-          <View style={styles.pointsReward}>
-            <ThemedText style={styles.pointsRewardText}>{Math.floor((chore.points || 0) / (chore.assigned_to?.length || 1))} Points</ThemedText>
-          </View>
-        </View>
-      </View>
-
-      {/* Group Status */}
-      <View style={styles.groupStatus}>
-        <ThemedText style={styles.groupStatusTitle}>Team Progress:</ThemedText>
-        <View style={styles.groupMembersContainer}>
-          {chore.assigned_to?.map((member: string, index: number) => {
-            const memberIsCompleted = chore.completed_by?.includes(member);
-            const isMe = member === 'You'; // In real app, check against current user
-            return (
-              <View key={index} style={styles.groupMember}>
-                <View style={[
-                  styles.memberAvatar, 
-                  memberIsCompleted && styles.memberAvatarCompleted,
-                  isMe && styles.memberAvatarMe
-                ]}>
-                  <ThemedText style={[
-                    styles.memberInitial,
-                    memberIsCompleted && styles.memberInitialCompleted
-                  ]}>
-                    {member.charAt(0)}
-                  </ThemedText>
-                </View>
-                <ThemedText style={[
-                  styles.memberName,
-                  memberIsCompleted && styles.memberNameCompleted
-                ]}>
-                  {isMe ? 'You' : member}
-                </ThemedText>
-                {memberIsCompleted && <ThemedText style={styles.checkmark}>Done</ThemedText>}
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      <TouchableOpacity 
-        style={[
-          styles.completeButton,
-          { backgroundColor: isCompleted ? successColor : infoColor }
-        ]}
-        onPress={() => !isCompleted && onComplete(chore.id, chore)}
-        disabled={isCompleted}
-      >
-        <ThemedText style={styles.completeButtonText}>
-          {isCompleted ? '✅ Your Part Complete' : '🤝 Complete Your Part'}
-        </ThemedText>
-      </TouchableOpacity>
-    </ThemedView>
-  );
-};
-
-// Dynamic styles that use theme colors
-const createStyles = (colors: {
-  primaryColor: string;
-  backgroundColor: string;
-  backgroundCard: string;
-  textColor: string;
-  textSecondary: string;
-  textMuted: string;
-  borderColor: string;
-  successColor: string;
-  errorColor: string;
-  warningColor: string;
-  infoColor: string;
-}) => {
-  return {
-    container: {
-      flex: 1,
-    } as const,
-    scrollView: {
-      flex: 1,
-      paddingHorizontal: 16,
-    } as const,
-    
-    // Header Styles
-    header: {
-      paddingTop: 20,
-      paddingBottom: 20,
-    } as const,
-    headerCard: {
-      backgroundColor: colors.backgroundCard,
-      borderRadius: 20,
-      padding: 20,
-      marginHorizontal: 4,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.1,
-      shadowRadius: 8,
-      elevation: 5,
-    } as const,
-    headerContent: {
-      alignItems: 'center' as const,
-    },
-    dateHeader: {
-      fontSize: 18,
-      fontWeight: '600' as const,
-      color: colors.textColor,
-      marginBottom: 8,
-      textAlign: 'center' as const,
-    },
-    greeting: {
-      fontSize: 16,
-      color: colors.textSecondary,
-      marginBottom: 4,
-      textAlign: 'center' as const,
-    },
-    playerName: {
-      fontSize: 24,
-      fontWeight: 'bold' as const,
-      marginBottom: 6,
-      textAlign: 'center' as const,
-    },
-    headerSubtext: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      textAlign: 'center' as const,
-      fontStyle: 'italic' as const,
-    },
-
-    // Test Button Styles (Remove in production)
-    testButtonContainer: {
-      paddingHorizontal: 4,
-      paddingVertical: 10,
-    } as const,
-    testButton: {
-      paddingVertical: 12,
-      paddingHorizontal: 20,
-      borderRadius: 25,
-      alignItems: 'center' as const,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    } as const,
-    testButtonText: {
-      color: '#fff',
-      fontSize: 16,
-      fontWeight: '600' as const,
-    } as const,
-
-    // Progress Card Styles
-    progressCard: {
-      backgroundColor: colors.backgroundCard,
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 24,
-      marginHorizontal: 4,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 6,
-      elevation: 3,
-    } as const,
-    progressHeader: {
-      flexDirection: 'row' as const,
-      justifyContent: 'space-between' as const,
-      alignItems: 'center' as const,
-      marginBottom: 16,
-    },
-    progressTitle: {
-      fontSize: 18,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-    },
-    progressStats: {
-      flexDirection: 'row' as const,
-      gap: 20,
-    },
-    statItem: {
-      alignItems: 'center' as const,
-    },
-    statNumber: {
-      fontSize: 20,
-      fontWeight: 'bold' as const,
-    },
-    statLabel: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      marginTop: 2,
-    },
-    progressBarContainer: {
-      height: 8,
-      borderRadius: 4,
-      marginBottom: 12,
-      overflow: 'hidden' as const,
-      backgroundColor: colors.textSecondary + '20',
-    },
-    progressBar: {
-      height: '100%' as const,
-      borderRadius: 4,
-    },
-    progressStatus: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      textAlign: 'center' as const,
-    },
-
-    // Section Styles
-    section: {
-      marginBottom: 24,
-    } as const,
-    sectionTitle: {
-      fontSize: 22,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-      marginBottom: 4,
-    },
-    sectionSubtitle: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      marginBottom: 16,
-    },
-
-    // Chore Card Styles
-    choreCard: {
-      backgroundColor: colors.backgroundCard,
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 12,
-      marginHorizontal: 4,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 6,
-      elevation: 3,
-    } as const,
-    choreHeader: {
-      flexDirection: 'row' as const,
-      justifyContent: 'space-between' as const,
-      alignItems: 'flex-start' as const,
-      marginBottom: 12,
-    },
-    choreInfo: {
-      flex: 1,
-      paddingRight: 16,
-    } as const,
-    choreNameRow: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      flexWrap: 'wrap' as const,
-      marginBottom: 4,
-      gap: 8,
-    },
-    choreName: {
-      fontSize: 18,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-      marginBottom: 4,
-    },
-    choreDescription: {
-      fontSize: 14,
-      color: colors.textSecondary,
-      lineHeight: 20,
-      marginBottom: 4,
-    },
-    choreDate: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      fontWeight: '500' as const,
-      marginBottom: 8,
-    },
-    choreDetails: {
-      flexDirection: 'row' as const,
-      justifyContent: 'space-between' as const,
-      alignItems: 'center' as const,
-    },
-    choreStars: {
-      fontSize: 16,
-      color: colors.textSecondary,
-    },
-    chorePoints: {
-      fontSize: 14,
-      fontWeight: 'bold' as const,
-      color: colors.warningColor,
-    },
-    personalBadge: {
-      backgroundColor: colors.infoColor + '20',
-      borderRadius: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-    } as const,
-    personalBadgeText: {
-      fontSize: 10,
-      color: colors.infoColor,
-      fontWeight: '600' as const,
-    },
-    groupBadge: {
-      backgroundColor: colors.primaryColor + '20',
-      borderRadius: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-    } as const,
-    groupBadgeText: {
-      fontSize: 10,
-      color: colors.primaryColor,
-      fontWeight: '600' as const,
-    },
-    weeklyBadge: {
-      backgroundColor: colors.warningColor + '20',
-      borderRadius: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-    } as const,
-    weeklyBadgeText: {
-      fontSize: 10,
-      color: colors.warningColor,
-      fontWeight: '600' as const,
-    },
-    choreRewards: {
-      alignItems: 'flex-end' as const,
-    },
-    pointsReward: {
-      backgroundColor: colors.warningColor,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-    } as const,
-    pointsRewardText: {
-      color: 'white',
-      fontSize: 12,
-      fontWeight: '600' as const,
-    },
-    completeButton: {
-      paddingVertical: 12,
-      paddingHorizontal: 20,
-      borderRadius: 12,
-      alignItems: 'center' as const,
-    },
-    completeButtonText: {
-      fontSize: 16,
-      fontWeight: 'bold' as const,
-      color: 'white',
-    },
-
-    // Group Status Styles
-    groupStatus: {
-      backgroundColor: colors.textSecondary + '10',
-      borderRadius: 12,
-      padding: 12,
-      marginBottom: 12,
-    } as const,
-    groupStatusTitle: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      fontWeight: '600' as const,
-      marginBottom: 8,
-    },
-    groupMembersContainer: {
-      flexDirection: 'row' as const,
-      gap: 12,
-    },
-    groupMember: {
-      alignItems: 'center' as const,
-      position: 'relative' as const,
-    },
-    memberAvatar: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: colors.textSecondary + '30',
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      marginBottom: 4,
-    },
-    memberAvatarCompleted: {
-      backgroundColor: colors.successColor,
-    } as const,
-    memberAvatarMe: {
-      borderWidth: 2,
-      borderColor: colors.primaryColor,
-    } as const,
-    memberInitial: {
-      fontSize: 12,
-      fontWeight: '600' as const,
-      color: colors.textSecondary,
-    },
-    memberInitialCompleted: {
-      color: 'white',
-    } as const,
-    memberName: {
-      fontSize: 10,
-      color: colors.textSecondary,
-      fontWeight: '500' as const,
-    },
-    memberNameCompleted: {
-      color: colors.successColor,
-      fontWeight: '600' as const,
-    },
-    checkmark: {
-      position: 'absolute' as const,
-      top: -2,
-      right: -2,
-      fontSize: 10,
-      color: colors.successColor,
-    } as const,
-
-    // Completed Chore Styles
-    completedChoreCard: {
-      backgroundColor: colors.backgroundCard,
-      borderRadius: 12,
-      padding: 16,
-      marginBottom: 8,
-      marginHorizontal: 4,
-      flexDirection: 'row' as const,
-      justifyContent: 'space-between' as const,
-      alignItems: 'center' as const,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 3,
-      elevation: 2,
-    },
-    completedChoreInfo: {
-      flex: 1,
-    } as const,
-    completedChoreName: {
-      fontSize: 16,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-    },
-    completedChoreBy: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      marginTop: 2,
-    },
-    completedPoints: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 8,
-    } as const,
-    completedPointsText: {
-      fontSize: 14,
-      fontWeight: 'bold' as const,
-      color: 'white',
-    },
-
-    // Empty States
-    emptyState: {
-      flex: 1,
-      justifyContent: 'center' as const,
-      alignItems: 'center' as const,
-      paddingHorizontal: 32,
-    },
-    emptyStateIcon: {
-      fontSize: 64,
-      marginBottom: 16,
-      textAlign: 'center' as const,
-    },
-    emptyTitle: {
-      fontSize: 24,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-      textAlign: 'center' as const,
-      marginBottom: 8,
-    },
-    emptyText: {
-      fontSize: 16,
-      color: colors.textSecondary,
-      textAlign: 'center' as const,
-      lineHeight: 24,
-      marginBottom: 24,
-    },
-    createGuildButton: {
-      backgroundColor: colors.primaryColor,
-      paddingVertical: 16,
-      paddingHorizontal: 32,
-      borderRadius: 16,
-    } as const,
-    createGuildButtonText: {
-      fontSize: 18,
-      fontWeight: 'bold' as const,
-      color: 'white',
-      textAlign: 'center' as const,
-    },
-    emptyChores: {
-      backgroundColor: colors.backgroundCard,
-      borderRadius: 12,
-      padding: 20,
-      marginHorizontal: 4,
-      alignItems: 'center' as const,
-    },
-    emptyChoresText: {
-      fontSize: 16,
-      color: colors.textSecondary,
-      textAlign: 'center' as const,
-    },
-    loadingContainer: {
-      backgroundColor: colors.backgroundCard,
-      borderRadius: 12,
-      padding: 20,
-      marginHorizontal: 4,
-      alignItems: 'center' as const,
-      marginBottom: 24,
-    },
-    loadingText: {
-      fontSize: 16,
-      color: colors.textSecondary,
-    },
-
-    // Weekly Chores Styles
-    weekDaysContainer: {
-      flexDirection: 'row' as const,
-      justifyContent: 'space-between' as const,
-      marginTop: 8,
-      paddingHorizontal: 4,
-    },
-    weekDay: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: colors.textSecondary + '20',
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    currentWeekDay: {
-      backgroundColor: colors.successColor,
-    } as const,
-    weekDayText: {
-      fontSize: 12,
-      fontWeight: '500' as const,
-      color: colors.textSecondary,
-    },
-    currentWeekDayText: {
-      color: 'white',
-    } as const,
-
-    // Dynamic color references for components
-    primaryColor: colors.primaryColor,
-    successColor: colors.successColor,
-
-    // Modal Styles
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
-      justifyContent: 'center' as const,
-      alignItems: 'center' as const,
-      padding: 20,
-    },
-    modalContent: {
-      width: '100%',
-      maxWidth: 400,
-    } as const,
-    modalCard: {
-      borderRadius: 20,
-      padding: 24,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2,
-      shadowRadius: 12,
-      elevation: 8,
-    } as const,
-    modalHeader: {
-      alignItems: 'center' as const,
-      marginBottom: 20,
-    },
-    modalIcon: {
-      fontSize: 48,
-      marginBottom: 12,
-    },
-    modalTitle: {
-      fontSize: 24,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-      marginBottom: 4,
-      textAlign: 'center' as const,
-    },
-    modalSubtitle: {
-      fontSize: 16,
-      color: colors.textSecondary,
-      textAlign: 'center' as const,
-    },
-    xpSection: {
-      alignItems: 'center' as const,
-      marginBottom: 20,
-    },
-    xpBadge: {
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-      borderRadius: 20,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 3,
-    } as const,
-    xpText: {
-      fontSize: 20,
-      fontWeight: 'bold' as const,
-      color: 'white',
-    },
-    levelUpSection: {
-      padding: 16,
-      borderRadius: 12,
-      alignItems: 'center' as const,
-      marginBottom: 20,
-    } as const,
-    levelUpIcon: {
-      fontSize: 32,
-      marginBottom: 8,
-    },
-    levelUpText: {
-      fontSize: 18,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-      marginBottom: 4,
-    },
-    levelUpDetails: {
-      fontSize: 14,
-      color: colors.textSecondary,
-    },
-    rewardsSection: {
-      marginBottom: 20,
-    } as const,
-    rewardsTitle: {
-      fontSize: 18,
-      fontWeight: 'bold' as const,
-      color: colors.textColor,
-      marginBottom: 12,
-      textAlign: 'center' as const,
-    },
-    rewardsList: {
-      maxHeight: 120,
-      marginBottom: 12,
-    } as const,
-    rewardItem: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      padding: 12,
-      borderRadius: 8,
-      marginBottom: 8,
-    },
-    rewardInfo: {
-      flex: 1,
-    } as const,
-    rewardName: {
-      fontSize: 14,
-      fontWeight: '600' as const,
-      color: colors.textColor,
-      marginBottom: 2,
-    },
-    rewardDetails: {
-      fontSize: 12,
-      color: colors.textSecondary,
-    },
-    rewardBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 6,
-    } as const,
-    rewardBadgeText: {
-      fontSize: 10,
-      fontWeight: 'bold' as const,
-      color: 'white',
-    },
-    viewRewardsButton: {
-      paddingVertical: 12,
-      paddingHorizontal: 20,
-      borderRadius: 12,
-      alignItems: 'center' as const,
-    } as const,
-    viewRewardsButtonText: {
-      fontSize: 14,
-      fontWeight: 'bold' as const,
-      color: 'white',
-    },
-    closeButton: {
-      paddingVertical: 16,
-      paddingHorizontal: 24,
-      borderRadius: 12,
-      alignItems: 'center' as const,
-    } as const,
-    closeButtonText: {
-      fontSize: 16,
-      fontWeight: 'bold' as const,
-      color: 'white',
-    },
-  };
-};
-
