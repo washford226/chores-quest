@@ -69,6 +69,7 @@ export const useXPBanner = (): XPBannerContextType => {
 // XP Banner Component
 import { ThemedText } from '@/components/ThemedTextNew';
 import { useThemeColor } from '@/contexts/ThemeContext';
+import { calculateXPProgress } from '@/lib/store';
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
@@ -119,17 +120,24 @@ const XPBanner: React.FC<XPBannerProps> = ({
 }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(-100)).current;
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const sparkleAnim = useRef(new Animated.Value(0)).current;
   const [showXPCounter, setShowXPCounter] = useState(false);
   
   const primaryColor = useThemeColor('primary');
   const successColor = useThemeColor('success');
+  const warningColor = useThemeColor('warning');
   const textColor = useThemeColor('text');
+  const backgroundCard = useThemeColor('backgroundCard');
+  const borderColor = useThemeColor('border');
   
   useEffect(() => {
     if (visible && xpData) {
       // Reset animations
       fadeAnim.setValue(0);
       slideAnim.setValue(-100);
+      progressAnim.setValue(0);
+      sparkleAnim.setValue(0);
       
       // Start banner slide down and fade in
       Animated.parallel([
@@ -144,8 +152,32 @@ const XPBanner: React.FC<XPBannerProps> = ({
           useNativeDriver: false,
         }),
       ]).start(() => {
-        // Show XP counter animation
+        // Show XP counter animation and progress bar
         setShowXPCounter(true);
+        
+        // Animate progress bar
+        Animated.timing(progressAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: false,
+        }).start();
+        
+        // Add sparkle animation
+        Animated.loop(
+          Animated.sequence([
+            Animated.timing(sparkleAnim, {
+              toValue: 1,
+              duration: 800,
+              useNativeDriver: false,
+            }),
+            Animated.timing(sparkleAnim, {
+              toValue: 0,
+              duration: 800,
+              useNativeDriver: false,
+            }),
+          ]),
+          { iterations: 3 }
+        ).start();
         
         // Hold for a moment, then slide up
         setTimeout(() => {
@@ -164,14 +196,36 @@ const XPBanner: React.FC<XPBannerProps> = ({
             setShowXPCounter(false);
             onAnimationComplete?.();
           });
-        }, 2500);
+        }, 3000); // Extended time to see the animation
       });
     }
-  }, [visible, xpData, fadeAnim, slideAnim, onAnimationComplete]);
+  }, [visible, xpData, fadeAnim, slideAnim, progressAnim, sparkleAnim, onAnimationComplete]);
 
   if (!visible || !xpData) {
     return null;
   }
+
+  // Calculate progress data for the bar
+  const oldProgress = calculateXPProgress(xpData.oldXP);
+  const newProgress = calculateXPProgress(xpData.newXP);
+  const leveledUp = newProgress.level > oldProgress.level;
+  
+  // Create animated width value
+  const animatedWidth = progressAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [`${(oldProgress.progress * 100)}%`, `${(newProgress.progress * 100)}%`],
+  });
+
+  // Sparkle animation values
+  const sparkleOpacity = sparkleAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 1, 0],
+  });
+
+  const sparkleScale = sparkleAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.5, 1.2, 0.8],
+  });
 
   return (
     <Animated.View 
@@ -183,8 +237,13 @@ const XPBanner: React.FC<XPBannerProps> = ({
         }
       ]}
     >
-      <View style={[styles.banner, { borderColor: primaryColor }]}>
+      <View style={[styles.banner, { 
+        backgroundColor: backgroundCard + 'F0', // Add opacity to theme card color
+        borderColor: borderColor + '80' // Add opacity to theme border color
+      }]}>
         <View style={styles.content}>
+          {/* Visual Effects - No Emojis */}
+
           {/* Quest name */}
           <ThemedText style={[styles.questName, { color: textColor }]}>
             {xpData.questName}
@@ -192,7 +251,7 @@ const XPBanner: React.FC<XPBannerProps> = ({
           
           {/* XP gain */}
           <View style={styles.xpSection}>
-            <ThemedText style={[styles.xpGainText, { color: successColor }]}>
+            <ThemedText style={[styles.xpGainText, { color: warningColor }]}>
               +{xpData.amount} XP
             </ThemedText>
             
@@ -202,15 +261,46 @@ const XPBanner: React.FC<XPBannerProps> = ({
                 from={xpData.oldXP}
                 to={xpData.newXP}
                 duration={1500}
-                style={[styles.xpCounter, { color: primaryColor }]}
+                style={[styles.xpCounter, { 
+                  backgroundColor: primaryColor + '30',
+                  borderColor: primaryColor + '60',
+                  color: textColor 
+                }]}
               />
             )}
           </View>
 
+          {/* XP Progress Bar */}
+          <View style={styles.progressSection}>
+            <View style={styles.progressHeader}>
+              <ThemedText style={[styles.levelText, { color: primaryColor }]}>
+                {leveledUp ? `Level ${oldProgress.level} → ${newProgress.level}` : `Level ${newProgress.level}`}
+              </ThemedText>
+              <ThemedText style={[styles.xpText, { color: textColor }]}>
+                {newProgress.currentLevelXP} / {newProgress.nextLevelXP} XP
+              </ThemedText>
+            </View>
+            
+            <View style={[styles.progressBarContainer, { 
+              backgroundColor: borderColor + '40',
+              borderColor: borderColor 
+            }]}>
+              <Animated.View 
+                style={[
+                  styles.progressBar,
+                  { 
+                    backgroundColor: leveledUp ? successColor : warningColor,
+                    width: animatedWidth,
+                  }
+                ]}
+              />
+            </View>
+          </View>
+
           {/* Level up indicator if applicable */}
-          {xpData.leveledUp && (
+          {leveledUp && (
             <ThemedText style={[styles.levelUp, { color: successColor }]}>
-              🎉 Level {xpData.newLevel}!
+              Level Up! You reached Level {newProgress.level}!
             </ThemedText>
           )}
         </View>
@@ -228,52 +318,124 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   banner: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginTop: 60, // Account for status bar
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 12,
+    borderRadius: 20,
     borderWidth: 2,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 4,
+      height: 8,
     },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 15,
+    overflow: 'hidden',
   },
   content: {
-    padding: 16,
+    padding: 24,
     alignItems: 'center',
+    position: 'relative',
   },
   questName: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 12,
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   xpSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 20,
+    marginBottom: 20,
   },
   xpGainText: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 28,
+    fontWeight: '900',
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
   xpCounter: {
-    fontSize: 16,
-    fontWeight: '600',
-    backgroundColor: 'rgba(0, 0, 0, 0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    minWidth: 60,
+    fontSize: 20,
+    fontWeight: '700',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    minWidth: 90,
     textAlign: 'center',
+    borderWidth: 1,
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  progressSection: {
+    width: '100%',
+    marginBottom: 8,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  levelText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  xpText: {
+    fontSize: 14,
+    fontWeight: '600',
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  progressBarContainer: {
+    height: 12,
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  progressBar: {
+    height: '100%',
+    borderRadius: 5,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.4,
+    shadowRadius: 3,
+    elevation: 3,
   },
   levelUp: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginTop: 8,
+    fontSize: 18,
+    fontWeight: '900',
+    marginTop: 16,
+    textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  sparkle: {
+    position: 'absolute',
+    fontSize: 20,
+    textShadowColor: 'rgba(0, 0, 0, 0.5)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
   },
 });

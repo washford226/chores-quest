@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
-import { initializeUserLevelRewards } from '../../lib/services/levelRewardService';
 import { useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 
@@ -111,7 +110,7 @@ export default function ParentSignUpScreen() {
             household_id: householdData.id,
             auth_user_id: authData.user.id,
             display_name: parentName,
-            avatar_id: '👨',
+            avatar_id: 'P',
             profile_type: 'parent',
             role: 'admin',
             pin_hash: `simple:${parentPin}`, // TODO: Use proper hashing in production
@@ -127,15 +126,7 @@ export default function ParentSignUpScreen() {
         
         console.log('Profile created:', profileData);
 
-        // Initialize level rewards for new parent profile
-        try {
-          await initializeUserLevelRewards(profileData.id);
-        } catch (rewardError) {
-          console.error('Failed to initialize level rewards for parent:', rewardError);
-          // Don't fail the signup process for this
-        }
-
-        // Store in app state
+        // Set the active profile and household
         setCurrentHousehold(householdData.id);
         setActiveProfile(profileData);
         setAuthenticated(true, authData.user.id);
@@ -167,15 +158,12 @@ export default function ParentSignUpScreen() {
       className="flex-1 bg-gradient-to-br from-orange-50 via-amber-50 to-yellow-100"
     >
       <ThemedView style={styles.container} className="flex-1">
-        {/* Back Button */}
+        {/* Back Button - Fixed at top */}
         <TouchableOpacity
           style={styles.backButton}
-          className="absolute top-12 left-5 z-10 p-3 rounded-2xl bg-white shadow-lg border border-gray-200"
           onPress={() => router.back()}
         >
-          <ThemedText style={styles.backButtonText} className="text-lg font-semibold text-orange-600">
-            ← Back
-          </ThemedText>
+          <ThemedText style={styles.backButtonText}>← Back</ThemedText>
         </TouchableOpacity>
 
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -186,14 +174,8 @@ export default function ParentSignUpScreen() {
             keyboardShouldPersistTaps="handled"
           >
             <ThemedView style={styles.form} className="bg-white rounded-3xl p-8 shadow-2xl border border-gray-100">
-              <View style={styles.iconContainer} className="items-center mb-6">
-                <View className="w-24 h-24 bg-gradient-to-br from-orange-100 to-amber-100 rounded-full items-center justify-center shadow-lg">
-                  <ThemedText style={styles.icon} className="text-5xl">🏰</ThemedText>
-                </View>
-              </View>
-              
               <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
-                🌟 Create Your Household
+                Create Your Household
               </ThemedText>
               <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
                 Start your family's adventure together and build lasting memories
@@ -201,7 +183,7 @@ export default function ParentSignUpScreen() {
 
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                👤 Your Name
+                Your Name
               </ThemedText>
               <TextInput
                 style={styles.input}
@@ -216,7 +198,7 @@ export default function ParentSignUpScreen() {
 
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                🏠 Household Name
+                Household Name
               </ThemedText>
               <TextInput
                 style={styles.input}
@@ -231,7 +213,7 @@ export default function ParentSignUpScreen() {
 
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                📧 Email Address
+                Email Address
               </ThemedText>
               <TextInput
                 style={styles.input}
@@ -248,7 +230,7 @@ export default function ParentSignUpScreen() {
 
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                🔒 Password
+                Password
               </ThemedText>
               <TextInput
                 style={styles.input}
@@ -264,7 +246,7 @@ export default function ParentSignUpScreen() {
 
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                🔐 Confirm Password
+                Confirm Password
               </ThemedText>
               <TextInput
                 style={styles.input}
@@ -280,7 +262,7 @@ export default function ParentSignUpScreen() {
 
             <View style={styles.inputContainer} className="mb-8">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                🔑 Parent PIN (4 digits)
+                Parent PIN (4 digits)
               </ThemedText>
               <TextInput
                 style={styles.input}
@@ -294,7 +276,7 @@ export default function ParentSignUpScreen() {
                 secureTextEntry
               />
               <ThemedText style={styles.helperText} className="text-sm text-gray-500 mt-3 text-center leading-5">
-                💡 You'll use this PIN to access parent features on any device
+                You'll use this PIN to access parent features on any device
               </ThemedText>
             </View>
 
@@ -309,21 +291,10 @@ export default function ParentSignUpScreen() {
               disabled={loading}
             >
               <ThemedText style={styles.buttonText} className="text-white text-center text-lg font-bold">
-                {loading ? '🏗️ Creating Household...' : '🚀 Create Household'}
+                {loading ? 'Creating Household...' : 'Create Household'}
               </ThemedText>
             </TouchableOpacity>
 
-            <View style={styles.linkContainer} className="items-center">
-              <TouchableOpacity
-                style={styles.linkButton}
-                className="items-center p-4 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 shadow-sm active:scale-95 transition-transform w-full"
-                onPress={() => router.push('/auth/parent-signin' as any)}
-              >
-                <ThemedText style={styles.linkText} className="text-blue-700 text-base font-semibold text-center">
-                  🔑 Already have a household? Sign In
-                </ThemedText>
-              </TouchableOpacity>
-            </View>
             </ThemedView>
           </ScrollView>
         </TouchableWithoutFeedback>
@@ -335,63 +306,67 @@ export default function ParentSignUpScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#f8fafc',
   },
   backButton: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 50 : 20,
+    top: Platform.OS === 'ios' ? 60 : 30,
     left: 20,
-    zIndex: 1,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    zIndex: 1000,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: 'white',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
   },
   backButtonText: {
     fontSize: 16,
-    color: '#007AFF',
+    color: '#6366f1',
     fontWeight: '600',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingTop: Platform.OS === 'ios' ? 100 : 80,
-    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 120 : 100,
     paddingBottom: 40,
   },
   form: {
     backgroundColor: 'white',
-    padding: 30,
-    borderRadius: 15,
+    marginHorizontal: 16,
+    marginVertical: 20,
+    padding: 32,
+    borderRadius: 20,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 4,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  iconContainer: {
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  icon: {
-    fontSize: 60,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 8,
   },
   title: {
-    fontSize: 28,
+    fontSize: 32,
     fontWeight: 'bold',
     textAlign: 'center',
-    marginBottom: 8,
-    color: '#333',
+    marginBottom: 12,
+    marginTop: 24,
+    color: '#1f2937',
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 18,
     textAlign: 'center',
-    marginBottom: 30,
-    opacity: 0.7,
-    color: '#666',
+    marginBottom: 32,
+    color: '#6b7280',
+    lineHeight: 24,
   },
   inputContainer: {
     marginBottom: 20,
@@ -403,24 +378,34 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    padding: 15,
-    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#e5e7eb',
+    padding: 16,
+    borderRadius: 12,
     fontSize: 16,
-    backgroundColor: '#fafafa',
+    backgroundColor: '#f9fafb',
+    marginTop: 4,
   },
   helperText: {
     fontSize: 12,
-    color: '#666',
-    marginTop: 4,
+    color: '#6b7280',
+    marginTop: 6,
     fontStyle: 'italic',
   },
   button: {
-    backgroundColor: '#34C759',
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 15,
+    backgroundColor: '#10b981',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    marginTop: 8,
+    shadowColor: '#10b981',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -431,15 +416,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  linkContainer: {
-    alignItems: 'center',
-  },
-  linkButton: {
-    alignItems: 'center',
-    padding: 10,
-  },
-  linkText: {
-    color: '#007AFF',
-    fontSize: 16,
-  },
 });
+

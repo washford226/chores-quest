@@ -3,10 +3,10 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useThemeColor } from '@/hooks/useThemeColor';
 import {
-  useAchievementProgress,
-  useAchievements,
-  useAchievementStats,
-  useUserAchievements
+    useAchievementProgress,
+    useAchievements,
+    useAchievementStats,
+    useUserAchievements
 } from '@/lib/achievements/queries';
 import React, { useState } from 'react';
 import { View } from 'react-native';
@@ -102,29 +102,6 @@ export default function AchievementsScreen() {
               textAlign: 'center'
             }}>
               Unlocked
-            </ThemedText>
-          </View>
-          
-          <View style={{ 
-            width: 1, 
-            backgroundColor: mutedColor + '30',
-            marginHorizontal: 16 
-          }} />
-          
-          <View style={{ alignItems: 'center', flex: 1 }}>
-            <ThemedText style={{
-              fontSize: 24,
-              fontWeight: '700',
-              color: textColor
-            }}>
-              {stats.total_points}
-            </ThemedText>
-            <ThemedText style={{
-              fontSize: 12,
-              color: mutedColor,
-              textAlign: 'center'
-            }}>
-              Points
             </ThemedText>
           </View>
           

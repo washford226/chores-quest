@@ -68,6 +68,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="prizes"
+        options={{
+          title: 'Prizes',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="gift.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="theme-settings"
         options={{
           href: null, // Hide from tab bar

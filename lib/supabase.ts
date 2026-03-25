@@ -66,21 +66,21 @@ export interface Chore {
   smart_assignment_weight?: number; // Algorithm weight for smart assignment (1-10): Lower = lighter workload impact
 }
 
-export interface Reward {
+export interface Prize {
   id: string;
   household_id: string;
   title: string;
   description?: string;
-  // Reward type and requirements
-  reward_type: 'points' | 'completion';
+  // Prize type and requirements
+  prize_type: 'points' | 'completion';
   points_required?: number;
   completion_period?: 'week' | 'month' | 'custom';
   completion_custom_days?: number;
   // Target and scope
   target_scope: 'individual' | 'group';
-  // Reward details
-  reward_value?: number;
-  reward_category: 'privilege' | 'monetary' | 'activity' | 'item' | 'other';
+  // Prize details
+  prize_value?: number;
+  prize_category: 'privilege' | 'monetary' | 'activity' | 'item' | 'other';
   // Availability
   active: boolean;
   max_redemptions_per_period?: number;
@@ -94,9 +94,9 @@ export interface Reward {
   updated_at: string;
 }
 
-export interface RewardRedemption {
+export interface PrizeRedemption {
   id: string;
-  reward_id: string;
+  prize_id: string;
   household_id: string;
   redeemed_by: string;
   // Redemption details
@@ -114,6 +114,22 @@ export interface RewardRedemption {
   approved_at?: string;
   notes?: string;
   // Metadata
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PrizeProgress {
+  id: string;
+  prize_id: string;
+  household_id: string;
+  profile_id?: string; // NULL for group prizes, specific profile for individual prizes
+  points_accumulated: number;
+  completion_period_start?: string; // For time-based prizes (e.g., this week)
+  completion_period_end?: string;
+  chores_completed_this_period: number;
+  total_chores_assigned_this_period: number;
+  is_completed: boolean;
+  completed_at?: string;
   created_at: string;
   updated_at: string;
 }

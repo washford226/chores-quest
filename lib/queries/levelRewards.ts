@@ -1,6 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LevelReward, UserLevelUnlock } from '../../constants/LevelRewards';
 import { supabase } from '../supabase';
+
+// Legacy types for the old level rewards system (deprecated)
+interface LevelReward {
+  id: string;
+  reward_type: 'theme' | 'avatar';
+  reward_id: string;
+  name: string;
+  description?: string;
+  unlock_level: number;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+}
+
+interface UserLevelUnlock {
+  id: string;
+  profile_id: string;
+  level_reward_id: string;
+  unlocked_at_level: number;
+  unlocked_at: string;
+}
 
 // Get all level rewards
 export const useLevelRewards = () => {

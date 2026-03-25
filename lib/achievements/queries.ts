@@ -127,7 +127,6 @@ export const useAchievementStats = (userId?: string) => {
         return {
           total_achievements: 0,
           unlocked_achievements: 0,
-          total_points: 0,
           completion_percentage: 0,
           recent_unlocks: [],
           featured_achievements: [],
@@ -161,7 +160,6 @@ export const useAchievementStats = (userId?: string) => {
       if (userError) throw userError;
       
       const unlocked = userAchievements || [];
-      const totalPoints = unlocked.reduce((sum, ua) => sum + (ua.achievements?.points || 0), 0);
       
       // Calculate rarity breakdown
       const rarityBreakdown = unlocked.reduce((acc, ua) => {
@@ -180,7 +178,6 @@ export const useAchievementStats = (userId?: string) => {
       return {
         total_achievements: totalCount || 0,
         unlocked_achievements: unlocked.length,
-        total_points: totalPoints,
         completion_percentage: totalCount ? Math.round((unlocked.length / totalCount) * 100) : 0,
         recent_unlocks: unlocked.slice(0, 5),
         featured_achievements: featuredData || [],

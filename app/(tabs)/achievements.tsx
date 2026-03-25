@@ -10,9 +10,9 @@ import { useThemeColor } from '@/contexts/ThemeContext';
 import { useQuery } from '@tanstack/react-query';
 import { AchievementInitializer } from '../../components/achievements/AchievementInitializer';
 import {
-    getAvailableAchievements,
-    useAchievementStats,
-    useUserAchievements
+  getAvailableAchievements,
+  useAchievementStats,
+  useUserAchievements
 } from '../../lib/achievements/queries';
 import { Achievement, UserAchievement } from '../../lib/achievements/types';
 import { useUserStore } from '../../lib/store';
@@ -270,10 +270,6 @@ export default function AchievementsScreen() {
               <View style={styles.statItem}>
                 <ThemedText style={styles.statNumber}>{stats?.completion_percentage || 0}%</ThemedText>
                 <ThemedText style={styles.statLabel}>Complete</ThemedText>
-              </View>
-              <View style={styles.statItem}>
-                <ThemedText style={[styles.statNumber, { color: xpGoldColor }]}>{stats?.total_points || 0}</ThemedText>
-                <ThemedText style={styles.statLabel}>Points</ThemedText>
               </View>
             </View>
           </ThemedView>

@@ -152,7 +152,6 @@ export interface AchievementTemplate {
 export interface AchievementStats {
   total_achievements: number;
   unlocked_achievements: number;
-  total_points: number;
   completion_percentage: number;
   recent_unlocks: UserAchievement[];
   featured_achievements: Achievement[];

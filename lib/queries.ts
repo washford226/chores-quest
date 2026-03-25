@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AchievementEngine } from './achievements/engine';
 import type { AchievementCheck } from './achievements/types';
-import { checkAndUnlockLevelRewards } from './services/levelRewardService';
 import { calculateXPProgress, useAuthStore, useUserStore } from './store';
 import type {
   Chore,
+  Prize,
+  PrizeProgress,
+  PrizeRedemption,
   Profile,
-  Reward,
-  RewardRedemption,
   Unlockable
 } from './supabase';
 import { supabase } from './supabase';
@@ -33,6 +33,27 @@ export const useUserHouseholds = () => {
       return data;
     },
     enabled: !!userId,
+  });
+};
+
+export const useHouseholdProfiles = (householdId?: string) => {
+  return useQuery({
+    queryKey: ['household-profiles', householdId],
+    queryFn: async () => {
+      if (!householdId) return [];
+      
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('household_id', householdId)
+        .order('created_at', { ascending: true });
+      
+      if (error) throw error;
+      return data as Profile[];
+    },
+    enabled: !!householdId,
+    staleTime: 1000 * 60, // 1 minute - profiles change when XP is gained
+    refetchInterval: 1000 * 60 * 3, // Auto-refresh every 3 minutes to show XP updates
   });
 };
 
@@ -175,6 +196,8 @@ export const useMyChoreInstances = (profileId?: string) => {
       return data;
     },
     enabled: !!profileId,
+    staleTime: 1000 * 30, // 30 seconds - chores should update quickly
+    refetchInterval: 1000 * 60 * 2, // Auto-refresh every 2 minutes
   });
 };
 
@@ -336,6 +359,98 @@ export const useCurrentWeekAllChoreInstances = (householdId?: string) => {
   });
 };
 
+// Helper function to award points to applicable prizes
+const awardPointsToPrizes = async (profileId: string, householdId: string, points: number) => {
+  try {
+    // Get all active prizes for this household
+    const { data: prizes, error: prizesError } = await supabase
+      .from('prizes')
+      .select('*')
+      .eq('household_id', householdId)
+      .eq('active', true);
+    
+    if (prizesError) {
+      console.error('Failed to fetch prizes for points award:', prizesError);
+      return;
+    }
+
+    if (!prizes || prizes.length === 0) return;
+
+    // Award points to applicable prizes
+    for (const prize of prizes) {
+      if (prize.target_scope === 'individual') {
+        // Individual prizes: award to the specific user
+        await updateOrCreatePrizeProgress(profileId, prize.id, points);
+      } else if (prize.target_scope === 'group') {
+        // Group prizes: award to all household members
+        const { data: profiles, error: profilesError } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('household_id', householdId);
+        
+        if (profilesError) {
+          console.error('Failed to fetch household profiles:', profilesError);
+          continue;
+        }
+
+        if (profiles) {
+          for (const profile of profiles) {
+            await updateOrCreatePrizeProgress(profile.id, prize.id, points);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Error awarding points to prizes:', error);
+  }
+};
+
+// Helper function to update or create prize progress
+const updateOrCreatePrizeProgress = async (profileId: string, prizeId: string, pointsToAdd: number) => {
+  try {
+    const { data: existingProgress, error: fetchError } = await supabase
+      .from('prize_progress')
+      .select('*')
+      .eq('profile_id', profileId)
+      .eq('prize_id', prizeId)
+      .single();
+
+    let newPointsAccumulated = pointsToAdd;
+    
+    if (existingProgress) {
+      // Update existing record
+      newPointsAccumulated = existingProgress.points_accumulated + pointsToAdd;
+      
+      const { error } = await supabase
+        .from('prize_progress')
+        .update({
+          points_accumulated: newPointsAccumulated,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', existingProgress.id);
+        
+      if (error) {
+        console.error('Failed to update prize progress:', error);
+      }
+    } else {
+      // Create new record
+      const { error } = await supabase
+        .from('prize_progress')
+        .insert([{
+          profile_id: profileId,
+          prize_id: prizeId,
+          points_accumulated: newPointsAccumulated
+        }]);
+        
+      if (error) {
+        console.error('Failed to create prize progress:', error);
+      }
+    }
+  } catch (error) {
+    console.error('Error in updateOrCreatePrizeProgress:', error);
+  }
+};
+
 export const useCompleteChore = () => {
   const queryClient = useQueryClient();
   const { userId } = useAuthStore();
@@ -375,7 +490,7 @@ export const useCompleteChore = () => {
 
       let achievementUnlocks: any[] = [];
       
-      // Award XP points to the user's profile
+      // Award XP to the user's profile
       if (pointsAwarded > 0) {
         const newTotalXP = oldXP + pointsAwarded;
         const newLevel = calculateXPProgress(newTotalXP).level;
@@ -396,6 +511,9 @@ export const useCompleteChore = () => {
             ...activeProfile,
             total_xp: newTotalXP
           });
+          
+          // Award points to applicable prizes
+          await awardPointsToPrizes(activeProfile.id, activeProfile.household_id, pointsAwarded);
           
           // Check for achievements - chore completion trigger
           try {
@@ -432,20 +550,6 @@ export const useCompleteChore = () => {
               
               const levelAchievements = await AchievementEngine.checkAchievements(levelCheck);
               achievementUnlocks.push(...levelAchievements);
-              
-              // Check for level-based rewards (themes and avatars)
-              try {
-                const rewardResult = await checkAndUnlockLevelRewards(activeProfile.id, oldLevel, newLevel);
-                
-                if (rewardResult.unlockedRewards.length > 0) {
-                  console.log(`🎁 Level ${newLevel}: Unlocked ${rewardResult.unlockedRewards.length} new rewards!`);
-                  // Store reward unlocks in the result to show celebration
-                  (achievementUnlocks as any).levelRewards = rewardResult.unlockedRewards;
-                }
-              } catch (rewardError) {
-                console.error('Error checking level rewards:', rewardError);
-                // Don't throw - rewards are nice-to-have, not critical
-              }
             }
           } catch (achievementError) {
             console.error('Error checking achievements:', achievementError);
@@ -460,8 +564,7 @@ export const useCompleteChore = () => {
         achievements_unlocked: achievementUnlocks,
         level_up: calculateXPProgress(oldXP + pointsAwarded).level > oldLevel,
         old_level: oldLevel,
-        new_level: calculateXPProgress(oldXP + pointsAwarded).level,
-        level_rewards: (achievementUnlocks as any).levelRewards || []
+        new_level: calculateXPProgress(oldXP + pointsAwarded).level
       };
     },
     onSuccess: (result) => {
@@ -476,6 +579,9 @@ export const useCompleteChore = () => {
         queryClient.invalidateQueries({ queryKey: ['user-achievements'] });
         queryClient.invalidateQueries({ queryKey: ['achievement-progress'] });
         queryClient.invalidateQueries({ queryKey: ['achievement-stats'] });
+        // IMPORTANT: Invalidate user unlocks so themes/rewards show up immediately
+        queryClient.invalidateQueries({ queryKey: ['user-unlocks'] });
+        queryClient.invalidateQueries({ queryKey: ['unlockables'] });
       }
     },
   });
@@ -494,6 +600,8 @@ export const useUnlockables = () => {
       if (error) throw error;
       return data as Unlockable[];
     },
+    staleTime: 1000 * 60 * 5, // 5 minutes - unlockables don't change often
+    gcTime: 1000 * 60 * 30, // Keep in cache for 30 minutes
   });
 };
 
@@ -509,68 +617,251 @@ export const useUserUnlocks = (userId?: string) => {
           *,
           unlockables (*)
         `)
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .order('unlocked_at', { ascending: false });
       
       if (error) throw error;
       return data;
     },
     enabled: !!userId,
+    staleTime: 1000 * 30, // 30 seconds - themes should update quickly
+    refetchInterval: 1000 * 60 * 2, // Auto-refresh every 2 minutes in background
   });
 };
 
-// Rewards hooks
-export const useHouseholdRewards = (householdId?: string) => {
+// Prizes hooks
+export const useHouseholdPrizes = (householdId?: string) => {
   return useQuery({
-    queryKey: ['household-rewards', householdId],
+    queryKey: ['household-prizes', householdId],
     queryFn: async () => {
       if (!householdId) return [];
 
       const { data, error } = await supabase
-        .from('rewards')
+        .from('prizes')
         .select('*')
         .eq('household_id', householdId)
         .eq('active', true)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return data as Reward[];
+      return data as Prize[];
     },
     enabled: !!householdId,
   });
 };
 
-export const useCreateReward = (householdId?: string) => {
+export const useCreatePrize = (householdId?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (rewardData: Omit<Reward, 'id' | 'created_at' | 'updated_at'>) => {
+    mutationFn: async (prizeData: Omit<Prize, 'id' | 'created_at' | 'updated_at'>) => {
       if (!householdId) throw new Error('Household ID required');
 
       const { data, error } = await supabase
-        .from('rewards')
-        .insert([{ ...rewardData, household_id: householdId }])
+        .from('prizes')
+        .insert([{ ...prizeData, household_id: householdId }])
         .select()
         .single();
 
       if (error) throw error;
-      return data as Reward;
+      return data as Prize;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['household-rewards', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['household-prizes', householdId] });
     },
   });
 };
 
-export const useRedeemReward = (householdId?: string) => {
+export const usePrizeProgress = (profileId: string, prizeId: string) => {
+  return useQuery({
+    queryKey: ['prize-progress', profileId, prizeId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('prize_progress')
+        .select('*')
+        .eq('profile_id', profileId)
+        .eq('prize_id', prizeId)
+        .single();
+      
+      if (error && error.code !== 'PGRST116') throw error; // Ignore "not found" errors
+      return data as PrizeProgress | null;
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+};
+
+export const useHouseholdPrizeProgress = (householdId: string) => {
+  return useQuery({
+    queryKey: ['household-prize-progress', householdId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('prize_progress')
+        .select(`
+          *,
+          prize:prizes(*),
+          profile:profiles(*)
+        `)
+        .eq('household_id', householdId);
+      
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+};
+
+export const useHouseholdPrizeProgressSummary = (householdId: string) => {
+  return useQuery({
+    queryKey: ['household-prize-progress-summary', householdId],
+    queryFn: async () => {
+      // Get all active prizes and their progress
+      const { data: prizes, error: prizesError } = await supabase
+        .from('prizes')
+        .select('*')
+        .eq('household_id', householdId)
+        .eq('active', true);
+      
+      if (prizesError) throw prizesError;
+
+      // Get all progress records for these prizes
+      const { data: progress, error: progressError } = await supabase
+        .from('prize_progress')
+        .select(`
+          *,
+          profile:profiles(display_name, avatar_id, profile_type)
+        `)
+        .eq('household_id', householdId);
+      
+      if (progressError) throw progressError;
+
+      // Get all household members
+      const { data: profiles, error: profilesError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('household_id', householdId);
+      
+      if (profilesError) throw profilesError;
+
+      // Combine the data into a summary format
+      const summary = prizes.map(prize => {
+        const prizeProgress = progress.filter(p => p.prize_id === prize.id);
+        
+        // For individual prizes, show progress per person
+        // For group prizes, show combined progress
+        if (prize.target_scope === 'individual') {
+          const individualProgress = profiles.map(profile => {
+            const userProgress = prizeProgress.find(p => p.profile_id === profile.id);
+            return {
+              profile,
+              points_accumulated: userProgress?.points_accumulated || 0,
+              progress_percentage: prize.points_required 
+                ? Math.min(100, ((userProgress?.points_accumulated || 0) / prize.points_required) * 100)
+                : 0,
+              is_completed: userProgress?.is_completed || false,
+              completed_at: userProgress?.completed_at
+            };
+          });
+          
+          return {
+            prize,
+            type: 'individual' as const,
+            individual_progress: individualProgress
+          };
+        } else {
+          // Group prize - everyone should have same progress
+          const groupProgress = prizeProgress[0] || { points_accumulated: 0, is_completed: false };
+          return {
+            prize,
+            type: 'group' as const,
+            group_progress: {
+              points_accumulated: groupProgress.points_accumulated,
+              progress_percentage: prize.points_required 
+                ? Math.min(100, (groupProgress.points_accumulated / prize.points_required) * 100)
+                : 0,
+              is_completed: groupProgress.is_completed,
+              completed_at: groupProgress.completed_at
+            }
+          };
+        }
+      });
+
+      return summary;
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+};
+
+export const useUpdatePrizeProgress = (householdId?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ rewardId, kidId }: { rewardId: string; kidId: string }) => {
+    mutationFn: async ({
+      profileId,
+      prizeId,
+      pointsToAdd
+    }: {
+      profileId: string;
+      prizeId: string;
+      pointsToAdd: number;
+    }) => {
+      // First, get or create the prize progress record
+      const { data: existingProgress, error: fetchError } = await supabase
+        .from('prize_progress')
+        .select('*')
+        .eq('profile_id', profileId)
+        .eq('prize_id', prizeId)
+        .single();
+
+      let newPointsAccumulated = pointsToAdd;
+      
+      if (existingProgress) {
+        // Update existing record
+        newPointsAccumulated = existingProgress.points_accumulated + pointsToAdd;
+        
+        const { data, error } = await supabase
+          .from('prize_progress')
+          .update({
+            points_accumulated: newPointsAccumulated,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', existingProgress.id)
+          .select()
+          .single();
+          
+        if (error) throw error;
+        return data as PrizeProgress;
+      } else {
+        // Create new record
+        const { data, error } = await supabase
+          .from('prize_progress')
+          .insert([{
+            profile_id: profileId,
+            prize_id: prizeId,
+            points_accumulated: newPointsAccumulated
+          }])
+          .select()
+          .single();
+          
+        if (error) throw error;
+        return data as PrizeProgress;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['prize-progress'] });
+      queryClient.invalidateQueries({ queryKey: ['household-prize-progress', householdId] });
+    },
+  });
+};
+
+export const useRedeemPrize = (householdId?: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ prizeId, kidId }: { prizeId: string; kidId: string }) => {
       if (!householdId) throw new Error('Household ID required');
 
       const { data, error } = await supabase
-        .from('reward_redemptions')
+        .from('prize_redemptions')
         .insert([{
-          reward_id: rewardId,
-          kid_id: kidId,
+          prize_id: prizeId,
+          redeemed_by: kidId,
           household_id: householdId,
           status: 'pending'
         }])
@@ -578,48 +869,48 @@ export const useRedeemReward = (householdId?: string) => {
         .single();
 
       if (error) throw error;
-      return data as RewardRedemption;
+      return data as PrizeRedemption;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reward-redemptions', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['prize-redemptions', householdId] });
       queryClient.invalidateQueries({ queryKey: ['household-profiles', householdId] });
     },
   });
 };
 
-export const useRewardRedemptions = (householdId?: string) => {
+export const usePrizeRedemptions = (householdId?: string) => {
   return useQuery({
-    queryKey: ['reward-redemptions', householdId],
+    queryKey: ['prize-redemptions', householdId],
     queryFn: async () => {
       if (!householdId) return [];
 
       const { data, error } = await supabase
-        .from('reward_redemptions')
+        .from('prize_redemptions')
         .select(`
           *,
-          reward:rewards(*),
-          kid:profiles!kid_id(*)
+          prize:prizes(*),
+          kid:profiles!redeemed_by(*)
         `)
         .eq('household_id', householdId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return data as (RewardRedemption & { reward: Reward; kid: Profile })[];
+      return data as (PrizeRedemption & { prize: Prize; kid: Profile })[];
     },
     enabled: !!householdId,
   });
 };
 
-export const useApproveRedemption = (householdId?: string) => {
+export const useApprovePrizeRedemption = (householdId?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ redemptionId, approved }: { redemptionId: string; approved: boolean }) => {
       if (!householdId) throw new Error('Household ID required');
 
       const { data, error } = await supabase
-        .from('reward_redemptions')
+        .from('prize_redemptions')
         .update({
-          status: approved ? 'approved' : 'rejected',
+          status: approved ? 'approved' : 'denied',
           approved_at: approved ? new Date().toISOString() : null
         })
         .eq('id', redemptionId)
@@ -628,10 +919,10 @@ export const useApproveRedemption = (householdId?: string) => {
         .single();
 
       if (error) throw error;
-      return data as RewardRedemption;
+      return data as PrizeRedemption;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['reward-redemptions', householdId] });
+      queryClient.invalidateQueries({ queryKey: ['prize-redemptions', householdId] });
       queryClient.invalidateQueries({ queryKey: ['household-profiles', householdId] });
     },
   });

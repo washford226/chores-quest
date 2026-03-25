@@ -4,7 +4,6 @@ import { Alert, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Sty
 import { ThemedText } from '../../components/ThemedText';
 import { ThemedView } from '../../components/ThemedView';
 import { AVATAR_OPTIONS, getDefaultAvatar } from '../../constants/Avatars';
-import { initializeUserLevelRewards } from '../../lib/services/levelRewardService';
 import { supabase } from '../../lib/supabase';
 
 interface RouteParams {
@@ -94,14 +93,6 @@ export default function AddEditKidProfileScreen() {
 
         if (error) throw error;
 
-        // Initialize level rewards for new kid profile
-        try {
-          await initializeUserLevelRewards(newProfile.id);
-        } catch (rewardError) {
-          console.error('Failed to initialize level rewards for kid:', rewardError);
-          // Don't fail the profile creation for this
-        }
-
         Alert.alert('Success!', `${formData.displayName}'s profile has been created!`, [
           { text: 'OK', onPress: () => router.back() }
         ]);
@@ -123,7 +114,7 @@ export default function AddEditKidProfileScreen() {
         <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} className="flex-1">
           <ThemedView style={styles.form} className="bg-white rounded-3xl shadow-2xl border border-gray-100">
             <ThemedText style={styles.title} className="text-3xl font-bold text-center mb-2 text-gray-800">
-              {isEditing ? '✏️ Edit Profile' : '👨‍👩‍👧‍👦 Create Kid Profile'}
+              {isEditing ? 'Edit Profile' : 'Create Kid Profile'}
             </ThemedText>
             <ThemedText style={styles.subtitle} className="text-base text-center mb-8 text-gray-600 leading-6">
               {isEditing ? 'Update profile information' : 'Add a new family member to your household'}
@@ -132,7 +123,7 @@ export default function AddEditKidProfileScreen() {
             {/* Name Input */}
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                👤 Name
+                Name
               </ThemedText>
               <TextInput
                 style={styles.textInput}
@@ -148,7 +139,7 @@ export default function AddEditKidProfileScreen() {
             {/* Avatar Selection */}
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-3">
-                🎭 Choose an Avatar
+                Choose an Avatar
               </ThemedText>
               <View style={styles.avatarGrid} className="flex-row flex-wrap justify-between">
                 {AVATAR_OPTIONS.map((avatar) => (
@@ -178,7 +169,7 @@ export default function AddEditKidProfileScreen() {
             {/* Optional PIN */}
             <View style={styles.inputContainer} className="mb-6">
               <ThemedText style={styles.inputLabel} className="text-lg font-semibold text-gray-700 mb-2">
-                🔒 PIN (Optional)
+                PIN (Optional)
               </ThemedText>
               <ThemedText style={styles.inputHelper} className="text-sm text-gray-500 mb-4 leading-5">
                 Set a 4-digit PIN if this child wants extra security for their profile
@@ -217,7 +208,7 @@ export default function AddEditKidProfileScreen() {
                 onPress={() => router.back()}
               >
                 <ThemedText style={styles.cancelButtonText} className="text-center text-lg font-semibold text-gray-600">
-                  ❌ Cancel
+                  Cancel
                 </ThemedText>
               </TouchableOpacity>
               
@@ -232,7 +223,7 @@ export default function AddEditKidProfileScreen() {
                 disabled={loading}
               >
                 <ThemedText style={styles.saveButtonText} className="text-center text-lg font-bold text-white">
-                  {loading ? '⏳ Saving...' : isEditing ? '✅ Update Profile' : '🎉 Create Profile'}
+                  {loading ? 'Saving...' : isEditing ? 'Update Profile' : 'Create Profile'}
                 </ThemedText>
               </TouchableOpacity>
             </View>
@@ -240,7 +231,7 @@ export default function AddEditKidProfileScreen() {
             {!isEditing && (
               <View style={styles.infoBox} className="bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-green-400 rounded-2xl p-6 mt-6 shadow-sm">
                 <View className="flex-row items-start">
-                  <ThemedText className="text-2xl mr-3">💡</ThemedText>
+                  <ThemedText className="text-2xl mr-3">Tip:</ThemedText>
                   <View className="flex-1">
                     <ThemedText className="text-green-800 font-semibold text-base mb-2">
                       Great! You're almost done!

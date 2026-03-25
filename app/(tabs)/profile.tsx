@@ -10,7 +10,7 @@ import { ThemedText } from '@/components/ThemedTextNew';
 import { ThemedView } from '@/components/ThemedViewNew';
 import { useFontContext } from '@/contexts/FontContext';
 import { useTheme, useThemeColor } from '@/contexts/ThemeContext';
-import { useHouseholdRewards } from '../../lib/queries';
+import { useHouseholdPrizes } from '../../lib/queries';
 import { calculateXPProgress, useAuthStore, useUserStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 
@@ -38,7 +38,7 @@ export default function ProfileScreen() {
   const cardBackgroundColor = useThemeColor('backgroundCard');
 
   // Load household rewards
-  const { data: rewards = [], isLoading: rewardsLoading } = useHouseholdRewards(currentHouseholdId);
+  const { data: rewards = [], isLoading: rewardsLoading } = useHouseholdPrizes(currentHouseholdId);
 
   // Create dynamic styles
   const styles = createStyles({
@@ -247,7 +247,7 @@ export default function ProfileScreen() {
                       )}
                       <View className="flex-row items-center">
                         <ThemedText type="secondary" className="text-sm">
-                          {reward.reward_type === 'points' ? `${reward.points_required} points` : 
+                          {reward.prize_type === 'points' ? `${reward.points_required} points` : 
                            `Complete ${reward.completion_period} challenges`}
                         </ThemedText>
                       </View>
@@ -258,7 +258,7 @@ export default function ProfileScreen() {
                         className="px-3 py-1 rounded-full"
                       >
                         <ThemedText style={{ color: 'white' }} className="text-xs font-bold">
-                          {reward.reward_category.toUpperCase()}
+                          {reward.prize_category.toUpperCase()}
                         </ThemedText>
                       </View>
                     </View>
@@ -267,7 +267,7 @@ export default function ProfileScreen() {
               ))}
               {rewards.length > 3 && (
                 <TouchableOpacity 
-                  onPress={() => router.push('/(rewards)/manage' as any)}
+                  onPress={() => router.push('/(rewards)/manage-prizes' as any)}
                   style={[styles.actionButton, { backgroundColor: cardBackgroundColor }]} 
                   className="bg-card p-4 rounded-2xl shadow-sm flex-row justify-between items-center"
                 >
@@ -385,24 +385,30 @@ export default function ProfileScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.actionButton, styles.switchUserButton]}
-            className="bg-card p-4 rounded-2xl mb-3 shadow-sm border-2"
+            style={[styles.actionButton, styles.switchUserButton, { backgroundColor: cardBackgroundColor, borderColor: borderColor }]}
+            className="bg-card p-4 rounded-2xl mb-3 shadow-sm border"
             onPress={handleSwitchUser}
           >
-            <ThemedText style={[styles.actionButtonText, styles.switchUserText]} className="text-base font-semibold text-center">
-              🔄 Switch User
-            </ThemedText>
+            <View style={styles.actionButtonRow}>
+              <ThemedText style={[styles.actionButtonText]} className="text-base font-medium">
+                🔄 Switch User
+              </ThemedText>
+              <Ionicons name="chevron-forward" size={20} color={primaryColor} />
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={[styles.actionButton, styles.signOutButton]}
-            className="bg-red-50 p-4 rounded-2xl shadow-sm border-2 border-red-200"
+            style={[styles.actionButton, styles.signOutButton, { backgroundColor: cardBackgroundColor, borderColor: borderColor }]}
+            className="bg-card p-4 rounded-2xl shadow-sm border"
             onPress={handleSignOut}
             disabled={signingOut}
           >
-            <ThemedText style={[styles.actionButtonText, styles.signOutText]} className="text-base font-semibold text-center text-red-600">
-              {signingOut ? '⏳ Signing Out...' : '🚪 Sign Out'}
-            </ThemedText>
+            <View style={styles.actionButtonRow}>
+              <ThemedText style={[styles.actionButtonText]} className="text-base font-medium">
+                {signingOut ? '⏳ Signing Out...' : '🚪 Sign Out'}
+              </ThemedText>
+              <Ionicons name="chevron-forward" size={20} color={textMuted} />
+            </View>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -750,44 +756,21 @@ const createStyles = (colors: {
     shadowRadius: 3,
     elevation: 2,
   },
+  actionButtonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   actionButtonText: {
     fontSize: 16,
     color: colors.textColor,
-    textAlign: 'center',
     fontWeight: '500',
   },
   signOutButton: {
-    backgroundColor: '#dc3545',
-    marginTop: 12,
-    shadowColor: '#dc3545',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  signOutText: {
-    color: 'white',
-    fontWeight: '600',
-    fontSize: 16,
+    marginTop: 8,
   },
   switchUserButton: {
-    backgroundColor: '#007AFF',
-    shadowColor: '#007AFF',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  switchUserText: {
-    color: 'white',
-    fontWeight: '600',
-    fontSize: 16,
+    // Removed custom styling to match other buttons
   },
   themeButton: {
     backgroundColor: colors.backgroundCard,
